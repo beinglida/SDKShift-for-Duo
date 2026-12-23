@@ -4,7 +4,7 @@
 
 通过覆写 LaunchServices 中记录的应用 SDK 版本标记，探索 iPhone Duo 的显示兼容性。快捷操作默认目标跟随当前设备的 iOS 版本（27.1 → 27.1.0；27.2.1 → 27.2.1），也可逐应用自定义 SDK 标记。本工具不会重新编译应用、升级 iOS，也不保证实现原生 Duo 布局。
 
-> **应用修改后，请完整重启 iPhone。** 单独注销 SpringBoard 不能保证 SDK 相关服务和应用状态重新加载。数据库写入验证成功不等于界面已生效；关于页面提供一个**尽力而为的注销（Respring）**按钮（通过私有 BackBoardServices/FrontBoardServices API），它只是便利功能，不是经验证的免重启刷新方式。
+> **应用修改后，请完整重启 iPhone。** 单独注销 SpringBoard 不能保证 SDK 相关服务和应用状态重新加载。数据库写入验证成功不等于界面已生效；本项目已从 ForceDuoApp 移植了一条实验性的免重启路径（写入后让 `lsd` 重新加载，再用 WebKit“NeoSpring”注销），但完整重启仍然是最可靠的方式。
 
 > **能否生效取决于漏洞，而非签名。** 写入 LaunchServices 数据库依赖 `worse_query`（沙盒逃逸 PoC），并以 `hotd0g` 作为备用路由（无需 App Group）。签名只决定应用能否安装和启动，不提供写入系统数据库的能力；写入能否成功取决于该漏洞在目标 iOS 版本上是否有效。
 
@@ -78,17 +78,19 @@ App Group 标识**不再写死**。应用启动时从自己的代码签名里读
 | `Sources/FDEngine.m/.h` | 注明来源的数据库访问、解析和验证写入引擎；启动时从签名的 entitlements 解析 App Group；worse_query 失败时回退到 hotd0g；运行 hotd0g 诊断探测 |
 | `Sources/worse_query.m/.h` | 第三方沙盒扩展实现 |
 | `Sources/hotd0g.m/.h` | 引入的 hotd0g 沙盒逃逸路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），GPL-3.0，保留原始声明 |
+| `Sources/NeoSpring.m` + `Sources/respring.html` | 从 ForceDuoApp/GestaltX/Ketamine 移植的 WebKit“NeoSpring”注销与 `lsd` 重新加载，GPL-3.0，保留原始声明 |
 | `Sources/*.lproj` | 九种界面语言与本地化消息 |
 
 应用层已重写；数据库引擎和 worse_query 仍是注明来源的依赖，不宣称全部独立原创。
 
-## 为什么不将注销作为生效流程
+## 免重启刷新（实验性）
 
-引擎写入 `.csstore` 并回读验证，但没有实现经过验证的系统级缓存失效协议。SpringBoard、LaunchServices 和应用进程可能保留不同状态；桌面重新加载不等于所有使用方都刷新。
+完整重启仍是最可靠的流程，但 SDKShift 现在提供一条从 [ForceDuoApp](https://github.com/34306/ForceDuoApp) 移植的实验性路径，通常可以省去重启：
 
-这不证明注销在任何情况下都无效，也不证明单独重启 `lsd` 就足够。完整重启仍是本项目支持的使用流程。worse_query 提供特定目录访问能力，不提供通用系统服务管理权限。
+1. **lsd 重新加载** —— 校验写入成功后，引擎调用 `reloadLaunchServices`：用 `UF_IMMUTABLE` 锁住 store，发送 `AppleLanguagePreferencesChangedNotification`，并轮询 `com.apple.LaunchServices.database` 通知（最多 8 秒）直到 lsd 重新加载。如果 lsd 在锁定期间替换了缓存或没有重新启动，改动仍在磁盘上，并会提示你重启。
+2. **注销（respring）** —— 关于 → 注销按钮会呈现 WebKit“NeoSpring”页面（一组渲染服务器无法合成的模糊 3D 图层）来重启 SpringBoard。SpringBoard 重启但设备不重启。
 
-SDKShift 的**注销（Respring）**按钮（关于 → 注销）通过 `SBSRelaunchAction` + `FBSSystemService`（私有、动态解析）请求重启 SpringBoard。沙盒可能拒绝该请求，因此成功请求只作参考、不作保证；要获得最可靠的结果，SDK 数据存储仍需完整重启。
+如果重新加载未成功，仍然支持并建议完整重启。这不是经验证的系统级缓存失效协议；SpringBoard、LaunchServices 和应用进程仍可能保留不同状态。
 
 ## 近期已测试应用
 
@@ -163,6 +165,7 @@ python3 Tests/check_localizations.py
 - [ForceDuoApp](https://github.com/34306/ForceDuoApp)，基准提交 `65e8b68`：缓存引擎和早期界面的来源。下载快照中未找到 LICENSE 文件。注明来源不等同于获得再分发授权；应厘清授权，或独立替换相关实现。
 - [worse_query](https://github.com/forcequitOS/worse_query)：随附源码声明 GPL-3.0-or-later，原版权声明已保留，任何分发都须遵守该许可。
 - [hotd0g](https://github.com/lostfnm/hotd0g)：随附源码声明 GPL-3.0（以 `Sources/hotd0g.m/.h` 引入），原版权与许可声明已保留，任何分发都须遵守该许可。
+- [ForceDuoApp](https://github.com/34306/ForceDuoApp)（GPL-3.0）：`lsd` 重新加载（`reloadLaunchServices`）与 WebKit“NeoSpring”注销（`Sources/NeoSpring.m`、`Sources/respring.html`）的来源。WebKit 技术源自 neonmodder123、skadz108 与 rooootdev，经 GestaltX / Ketamine；保留原始声明。
 - [社区 SDK 实验](https://www.reddit.com/r/sideloaded/comments/1xvhqh4/release_experimental_duo_sdk_remove_the_black/)：思路参考，不是通用兼容性保证。
 
 本项目为衍生原型，以未签名 IPA 形式分发供个人重签。若你再分发，请遵守 worse_query 的 GPL-3.0 条款，并注意 ForceDuo 衍生引擎尚未厘清的授权问题。

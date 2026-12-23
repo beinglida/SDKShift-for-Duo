@@ -17,6 +17,7 @@ actor CacheGateway {
         }
         return "mock report"
     }
+    func reloadLaunchServices() throws -> String { "mock reload" }
     func log() -> String { "mock log" }
 }
 extension ReleaseTag {

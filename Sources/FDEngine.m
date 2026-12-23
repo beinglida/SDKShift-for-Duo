@@ -13,6 +13,7 @@ extern int sandbox_extension_release(int64_t handle);
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
+#include <notify.h>
 #include <xpc/xpc.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -964,6 +965,97 @@ static BOOL validTriple(NSArray *v) {
         [_log appendFormat:@"respring exception: %@\n", ex.reason ?: @"?"];
         return @{ @"ok": @NO, @"method": @"exception", @"detail": ex.reason ?: @"exception" };
     } @finally {
+        [_lock unlock];
+    }
+}
+
+// Read one file into NSData without following symlinks (mirrors ForceDuoApp fdReadStoreAt).
+static NSData *fdReadStoreAt(int dir, NSString *name, struct stat *st) {
+    int fd = openat(dir, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return nil;
+    NSData *data = (!fstat(fd, st) && S_ISREG(st->st_mode)) ? readAll(fd, kMaxStore) : nil;
+    close(fd);
+    return data;
+}
+
+/// Experimental: make lsd load the patched cache right away (ported from ForceDuoApp, GPL-3.0).
+/// notify_post + UF_IMMUTABLE lock + notify poll for "com.apple.LaunchServices.database".
+/// SpringBoard still needs a respring afterwards.
+- (NSString *)reloadLaunchServices:(NSError **)error {
+    [_lock lock];
+    FDAccess *access = nil;
+    int fd = -1, token = -1;
+    BOOL locked = NO;
+    struct stat before = {0};
+    @try {
+        [_log setString:@""];
+        access = [self openStoreAccess:error];
+        if (!access) return nil;
+        // These markers make lsd rebuild or resync on its next start: never restart it then.
+        for (NSString *marker in @[@"com.apple.launchservices.recreate", @"com.apple.LaunchServices.error",
+                                   @"com.apple.LaunchServices.dirty", @"com.apple.LaunchServices.syncInterrupted"]) {
+            if (faccessat(access.dir, marker.fileSystemRepresentation, F_OK, AT_SYMLINK_NOFOLLOW) == 0) {
+                if (error) *error = fdError([NSString stringWithFormat:FDLocalizedString(@"lsd has a pending rebuild (%@). Restart the phone instead.", nil), marker]);
+                return nil;
+            }
+        }
+        NSData *wanted = fdReadStoreAt(access.dir, access.storeName, &before);
+        if (!wanted || !fdStoreOpens(access.storePath, NULL)) {
+            if (error) *error = fdError(FDLocalizedString(@"The current cache failed the CoreServicesStore check. Nothing written.", nil));
+            return nil;
+        }
+        fd = openat(access.dir, access.storeName.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (fd < 0 || fchflags(fd, before.st_flags | UF_IMMUTABLE) != 0) {
+            int code = errno;
+            [_log appendFormat:@"l=%d\n", code];
+            if (error) *error = fdError([NSString stringWithFormat:FDLocalizedString(@"iOS did not allow locking the cache (errno %d). Restart the phone instead.", nil), code]);
+            return nil;
+        }
+        locked = YES;
+
+        // The new lsd posts this right after it has loaded its database.
+        int check = 0;
+        if (notify_register_check("com.apple.LaunchServices.database", &token) == NOTIFY_STATUS_OK) notify_check(token, &check);
+        uint32_t posted = notify_post("AppleLanguagePreferencesChangedNotification");
+        [_log appendFormat:@"np=%u\n", posted];
+
+        BOOL reloaded = NO;
+        CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+        for (int step = 0; step < 80 && !reloaded; ++step) {      // 8 s
+            usleep(100 * 1000);
+            if (step == 12 || step == 30 || step == 50) {
+                // lsd is started on demand: ask it something so the new one comes up.
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    (void)[UIApplication.sharedApplication canOpenURL:[NSURL URLWithString:@"https://example.com"]];
+                });
+            }
+            if (token >= 0 && notify_check(token, &check) == NOTIFY_STATUS_OK && check) reloaded = YES;
+        }
+        double seconds = CFAbsoluteTimeGetCurrent() - start;
+        fchflags(fd, before.st_flags & ~UF_IMMUTABLE);
+        locked = NO;
+
+        struct stat after = {0};
+        NSData *now = fdReadStoreAt(access.dir, access.storeName, &after);
+        BOOL intact = now && after.st_ino == before.st_ino && [now isEqualToData:wanted];
+        NSMutableArray<NSString *> *strays = [NSMutableArray array];
+        for (NSString *name in [NSFileManager.defaultManager contentsOfDirectoryAtPath:access.directory error:nil])
+            if ([name containsString:@"~)"]) [strays addObject:name];
+        [_log appendFormat:@"rl=%d,%.1f,%d,%d,%lu\n", reloaded, seconds, intact, after.st_ino == before.st_ino, (unsigned long)strays.count];
+        if (!intact) {
+            if (error) *error = fdError(FDLocalizedString(@"lsd replaced the cache while it was locked, so the change was lost. Apply again and restart the phone.", nil));
+            return nil;
+        }
+        if (!reloaded) {
+            if (error) *error = fdError(FDLocalizedString(@"lsd did not restart. The change is still on disk: restart the phone to load it.", nil));
+            return nil;
+        }
+        return [NSString stringWithFormat:FDLocalizedString(@"The change was loaded after %.1f s.", nil), seconds];
+    } @finally {
+        if (locked && fd >= 0) fchflags(fd, before.st_flags & ~UF_IMMUTABLE);
+        if (fd >= 0) close(fd);
+        if (token >= 0) notify_cancel(token);
+        [access close];
         [_lock unlock];
     }
 }

@@ -194,3 +194,17 @@
 "This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "SpringBoard に再起動を要求します。端末全体の再起動ではありません。開いているアプリは閉じる場合があります。";
 "Respring requested. This is not a full device restart." = "リスポーンを要求しました。これは端末全体の再起動ではありません。";
 "Respring failed. The sandbox may have refused the relaunch." = "リスポーンに失敗しました。サンドボックスが再起動要求を拒否した可能性があります。";
+
+// NeoSpring respring + lsd reload
+"lsd has a pending rebuild (%@). Restart the phone instead." = "lsd に保留中の再構築があります（%@）。代わりに端末を再起動してください。";
+"iOS did not allow locking the cache (errno %d). Restart the phone instead." = "iOS がキャッシュのロックを許可しませんでした（errno %d）。代わりに端末を再起動してください。";
+"lsd replaced the cache while it was locked, so the change was lost. Apply again and restart the phone." = "キャッシュのロック中に lsd がキャッシュを置き換えたため、変更は失われました。再度適用して端末を再起動してください。";
+"lsd did not restart. The change is still on disk: restart the phone to load it." = "lsd は再起動しませんでした。変更はディスクに残っています。端末を再起動して読み込んでください。";
+"The change was loaded after %.1f s." = "変更は %.1f 秒後に読み込まれました。";
+"The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed." = "変更が読み込まれました。「Respring」をタップしてホーム画面を再起動します。端末全体の再起動は不要です。";
+"Applied · Refresh ready" = "適用済み · 更新可能";
+"Restarts SpringBoard with the WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite). This is not a full device restart; the screen may briefly go to the Lock Screen." = "WebKit「NeoSpring」ページ（レンダーサーバーが合成できないぼかし 3D レイヤーのスタック）で SpringBoard を再起動します。端末全体の再起動ではありません。画面が一時的にロック画面になる場合があります。";
+"This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen." = "WebKit NeoSpring ページで SpringBoard を再起動します。端末全体の再起動ではありません。画面が一時的にロック画面になる場合があります。";
+"Respring failed. No host view controller was available." = "リスポーンに失敗しました。利用可能なホストビューコントローラーがありません。";
+
+"The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd の再読み込みと WebKit NeoSpring リスポーンは ForceDuoApp（GPL-3.0）から移植しました。WebKit 技術は neonmodder123、skadz108、rooootdev による GestaltX/Ketamine 由来です。";

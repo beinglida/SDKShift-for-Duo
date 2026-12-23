@@ -194,3 +194,17 @@
 "This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "Yêu cầu SpringBoard khởi động lại. Đây không phải khởi động lại toàn bộ thiết bị; ứng dụng đang mở có thể bị đóng.";
 "Respring requested. This is not a full device restart." = "Đã yêu cầu respring. Đây không phải khởi động lại toàn bộ thiết bị.";
 "Respring failed. The sandbox may have refused the relaunch." = "Respring thất bại. Sandbox có thể đã từ chối yêu cầu khởi động lại.";
+
+// NeoSpring respring + lsd reload
+"lsd has a pending rebuild (%@). Restart the phone instead." = "lsd có bản dựng lại đang chờ xử lý (%@). Hãy khởi động lại điện thoại thay thế.";
+"iOS did not allow locking the cache (errno %d). Restart the phone instead." = "iOS không cho phép khóa bộ đệm (errno %d). Hãy khởi động lại điện thoại thay thế.";
+"lsd replaced the cache while it was locked, so the change was lost. Apply again and restart the phone." = "lsd đã thay thế bộ đệm trong khi nó bị khóa, nên thay đổi bị mất. Hãy áp dụng lại và khởi động lại điện thoại.";
+"lsd did not restart. The change is still on disk: restart the phone to load it." = "lsd không khởi động lại. Thay đổi vẫn còn trên đĩa: hãy khởi động lại điện thoại để tải nó.";
+"The change was loaded after %.1f s." = "Thay đổi đã được tải sau %.1f giây.";
+"The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed." = "Thay đổi đã được tải. Nhấn Respring để khởi động lại Màn hình chính; không cần khởi động lại toàn bộ.";
+"Applied · Refresh ready" = "Đã áp dụng · Sẵn sàng làm mới";
+"Restarts SpringBoard with the WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite). This is not a full device restart; the screen may briefly go to the Lock Screen." = "Khởi động lại SpringBoard với trang WebKit “NeoSpring” (một chồng các lớp 3D mờ mà máy chủ kết xuất không thể ghép). Đây không phải khởi động lại toàn bộ thiết bị; màn hình có thể tạm thời chuyển sang Màn hình khóa.";
+"This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen." = "Thao tác này khởi động lại SpringBoard qua trang WebKit NeoSpring. Đây không phải khởi động lại toàn bộ thiết bị; màn hình có thể tạm thời chuyển sang Màn hình khóa.";
+"Respring failed. No host view controller was available." = "Respring thất bại. Không có bộ điều khiển chế độ xem chủ khả dụng.";
+
+"The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "Việc tải lại lsd và respring WebKit NeoSpring được port từ ForceDuoApp (GPL-3.0); kỹ thuật WebKit do neonmodder123, skadz108 và rooootdev qua GestaltX/Ketamine.";

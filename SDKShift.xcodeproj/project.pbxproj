@@ -15,6 +15,8 @@
 		B59C2AAF36FCBBAD8B6A6806 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D6AB775284A76A8B29D5B3F9 /* Localizable.strings */; };
 		D1F0C432267ACB5A0E756BF4 /* worse_query.m in Sources */ = {isa = PBXBuildFile; fileRef = 4F0B0EE5ADC7C778E7827D79 /* worse_query.m */; };
 		56C878696DFF5540B969736F /* hotd0g.m in Sources */ = {isa = PBXBuildFile; fileRef = A3B14CCDB0652D65B97DBC83 /* hotd0g.m */; };
+		6977EC940F1EDED07FD1F74C /* NeoSpring.m in Sources */ = {isa = PBXBuildFile; fileRef = A1225AD940E4AC586EDD275A /* NeoSpring.m */; };
+		41D21C01208119B848D322B2 /* respring.html in Resources */ = {isa = PBXBuildFile; fileRef = B93B622B4170982319B1FA02 /* respring.html */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +25,8 @@
 		426C4BC382C343A78808D514 /* FDEngine.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = FDEngine.m; sourceTree = "<group>"; };
 		4F0B0EE5ADC7C778E7827D79 /* worse_query.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = worse_query.m; sourceTree = "<group>"; };
 		A3B14CCDB0652D65B97DBC83 /* hotd0g.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = hotd0g.m; sourceTree = "<group>"; };
+		A1225AD940E4AC586EDD275A /* NeoSpring.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NeoSpring.m; sourceTree = "<group>"; };
+		B93B622B4170982319B1FA02 /* respring.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = respring.html; sourceTree = "<group>"; };
 		5BC8322A147648BF364E1B0C /* ShiftWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShiftWorkspace.swift; sourceTree = "<group>"; };
 		63F52E19E335233FADE9A503 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		6ED7E346C39F45D20E10AA83 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -64,6 +68,8 @@
 				4F0B0EE5ADC7C778E7827D79 /* worse_query.m */,
 				61F973FCAE3E0A755A66B39E /* hotd0g.h */,
 				A3B14CCDB0652D65B97DBC83 /* hotd0g.m */,
+				A1225AD940E4AC586EDD275A /* NeoSpring.m */,
+				B93B622B4170982319B1FA02 /* respring.html */,
 				D6AB775284A76A8B29D5B3F9 /* Localizable.strings */,
 			);
 			path = Sources;
@@ -151,6 +157,7 @@
 			files = (
 				A17C6211B26BADC98A939ABD /* Assets.xcassets in Resources */,
 				B59C2AAF36FCBBAD8B6A6806 /* Localizable.strings in Resources */,
+				41D21C01208119B848D322B2 /* respring.html in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -167,6 +174,7 @@
 				3CC3F99E787629882F5BE620 /* ShiftWorkspace.swift in Sources */,
 				D1F0C432267ACB5A0E756BF4 /* worse_query.m in Sources */,
 				56C878696DFF5540B969736F /* hotd0g.m in Sources */,
+				6977EC940F1EDED07FD1F74C /* NeoSpring.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

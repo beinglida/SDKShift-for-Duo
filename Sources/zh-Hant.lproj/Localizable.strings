@@ -194,3 +194,17 @@
 "This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "這會請求 SpringBoard 重新啟動。它不是整機重啟；開啟的應用可能會關閉。";
 "Respring requested. This is not a full device restart." = "已請求登出。這不是整機重啟。";
 "Respring failed. The sandbox may have refused the relaunch." = "登出失敗。沙盒可能拒絕了此次重啟請求。";
+
+// NeoSpring respring + lsd reload
+"lsd has a pending rebuild (%@). Restart the phone instead." = "lsd 有待處理的重建任務（%@）。請改為重新啟動手機。";
+"iOS did not allow locking the cache (errno %d). Restart the phone instead." = "iOS 不允許鎖定快取（errno %d）。請改為重新啟動手機。";
+"lsd replaced the cache while it was locked, so the change was lost. Apply again and restart the phone." = "lsd 在快取被鎖定期間取代了它，導致變更遺失。請重新套用並重新啟動手機。";
+"lsd did not restart. The change is still on disk: restart the phone to load it." = "lsd 未重新啟動。變更仍在磁碟上：重新啟動手機即可載入。";
+"The change was loaded after %.1f s." = "變更已在 %.1f 秒後載入。";
+"The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed." = "變更已載入。點 Respring 可重新啟動主畫面，無需完整重啟。";
+"Applied · Refresh ready" = "已套用 · 可重新整理";
+"Restarts SpringBoard with the WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite). This is not a full device restart; the screen may briefly go to the Lock Screen." = "使用 WebKit「NeoSpring」頁面（一組渲染伺服器無法合成的模糊 3D 圖層）重新啟動 SpringBoard。這不是整機重啟；螢幕可能短暫進入鎖定畫面。";
+"This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen." = "這會透過 WebKit NeoSpring 頁面重新啟動 SpringBoard。它不是整機重啟；螢幕可能短暫進入鎖定畫面。";
+"Respring failed. No host view controller was available." = "登出失敗。找不到可用的宿主視圖控制器。";
+
+"The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd 重新載入和 WebKit NeoSpring 登出移植自 ForceDuoApp（GPL-3.0）；WebKit 技術由 neonmodder123、skadz108 與 rooootdev 提供，經 GestaltX/Ketamine。";

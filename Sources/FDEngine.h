@@ -47,6 +47,12 @@ extern NSErrorDomain const FDErrorDomain;
 /// @{ ok, method, detail }. May fail in the sandbox if the relaunch XPC is refused.
 - (NSDictionary<NSString *, id> *)respring;
 
+/// Experimental: make lsd load the patched cache now (notify_post + UF_IMMUTABLE lock
+/// + notify poll for "com.apple.LaunchServices.database"). SpringBoard still needs
+/// a respring afterwards. Ported from ForceDuoApp (GPL-3.0). Returns a human-readable
+/// message on success, nil with an error otherwise.
+- (nullable NSString *)reloadLaunchServices:(NSError **)error;
+
 + (NSString *)deviceModel;
 @end
 

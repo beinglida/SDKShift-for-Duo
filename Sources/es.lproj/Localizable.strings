@@ -194,3 +194,17 @@
 "This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "Pide a SpringBoard que se reinicie. No es un reinicio completo del dispositivo; las apps abiertas pueden cerrarse.";
 "Respring requested. This is not a full device restart." = "Respring solicitado. Esto no es un reinicio completo del dispositivo.";
 "Respring failed. The sandbox may have refused the relaunch." = "El respring falló. Es posible que el sandbox rechazara el reinicio.";
+
+// NeoSpring respring + lsd reload
+"lsd has a pending rebuild (%@). Restart the phone instead." = "lsd tiene una reconstrucción pendiente (%@). Reinicia el teléfono en su lugar.";
+"iOS did not allow locking the cache (errno %d). Restart the phone instead." = "iOS no permitió bloquear la caché (errno %d). Reinicia el teléfono en su lugar.";
+"lsd replaced the cache while it was locked, so the change was lost. Apply again and restart the phone." = "lsd reemplazó la caché mientras estaba bloqueada, por lo que se perdió el cambio. Aplica de nuevo y reinicia el teléfono.";
+"lsd did not restart. The change is still on disk: restart the phone to load it." = "lsd no se reinició. El cambio sigue en el disco: reinicia el teléfono para cargarlo.";
+"The change was loaded after %.1f s." = "El cambio se cargó después de %.1f s.";
+"The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed." = "El cambio se cargó. Toca Respring para reiniciar la pantalla de inicio; no hace falta un reinicio completo.";
+"Applied · Refresh ready" = "Aplicado · Refresco listo";
+"Restarts SpringBoard with the WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite). This is not a full device restart; the screen may briefly go to the Lock Screen." = "Reinicia SpringBoard con la página WebKit «NeoSpring» (una pila de capas 3D desenfocadas que el servidor de renderizado no puede componer). No es un reinicio completo del dispositivo; la pantalla puede ir brevemente a la pantalla de bloqueo.";
+"This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen." = "Esto reinicia SpringBoard mediante la página WebKit NeoSpring. No es un reinicio completo del dispositivo; la pantalla puede ir brevemente a la pantalla de bloqueo.";
+"Respring failed. No host view controller was available." = "El respring falló. No había un controlador de vista anfitrión disponible.";
+
+"The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "La recarga de lsd y el respring WebKit NeoSpring se portaron de ForceDuoApp (GPL-3.0); la técnica WebKit es de neonmodder123, skadz108 y rooootdev vía GestaltX/Ketamine.";

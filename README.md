@@ -4,7 +4,7 @@
 
 Change the SDK version tag recorded in LaunchServices to explore app display compatibility on iPhone Duo. The quick-action default follows the device’s current iOS version (27.1 → 27.1.0; 27.2.1 → 27.2.1); each app can also use a custom SDK tag. This does not recompile apps, upgrade iOS, or guarantee native Duo layouts.
 
-> **Restart your iPhone after applying changes.** Respringing SpringBoard does not guarantee that SDK-related services and application state reload. A verified database write is not proof of a visible layout change. The About screen offers a best-effort **Respring** button (private BackBoardServices/FrontBoardServices APIs) — it is a convenience, not a validated reboot-free refresh method.
+> **Restart your iPhone after applying changes.** Respringing SpringBoard does not guarantee that SDK-related services and application state reload. A verified database write is not proof of a visible layout change. There is an experimental no-reboot path ported from ForceDuoApp (an `lsd` reload after the write, plus a WebKit “NeoSpring” respring), but a full device restart remains the most reliable workflow.
 
 > **How it works depends on an exploit, not a signature.** Writing the LaunchServices store relies on `worse_query` (a sandbox-escape PoC), with `hotd0g` as an alternate route that does not require an App Group. Signing only decides whether the app installs and launches — it does not grant the ability to write the system database. Whether a write succeeds depends on the exploit being effective on the target iOS version.
 
@@ -78,17 +78,19 @@ The Apps page puts **Modified SDK** first, followed by **Other apps**, without d
 | `Sources/FDEngine.m/.h` | Attributed upstream-derived database access, parsing and verified writes; resolves the App Group from the signed entitlements at launch; falls back to hotd0g when worse_query fails; runs the hotd0g diagnostics probe |
 | `Sources/worse_query.m/.h` | Third-party sandbox-extension implementation |
 | `Sources/hotd0g.m/.h` | Vendored hotd0g sandbox-escape route (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage), GPL-3.0, original notices preserved |
+| `Sources/NeoSpring.m` + `Sources/respring.html` | WebKit “NeoSpring” respring + `lsd` reload ported from ForceDuoApp/GestaltX/Ketamine, GPL-3.0, original notices preserved |
 | `Sources/*.lproj` | Nine interface languages and localized messages |
 
 The application layer was rewritten. The database engine and worse_query remain attributed dependencies; this is not a claim of a wholly independent implementation.
 
-## Why a respring is insufficient as a supported workflow
+## Refresh without a full restart (experimental)
 
-The engine writes `.csstore` and verifies the file. It does not implement a validated system-wide cache invalidation protocol. SpringBoard, LaunchServices and app processes may retain different state. Restarting the desktop is not equivalent to refreshing all consumers.
+Full device restart remains the most reliable workflow, but SDKShift now offers an experimental path ported from [ForceDuoApp](https://github.com/34306/ForceDuoApp) that usually avoids it:
 
-This does not establish that respring can never work, or that restarting `lsd` alone must work. Full device restart remains the supported workflow. worse_query provides access to certain directories, not general system-service management permissions.
+1. **lsd reload** — after a verified write, the engine calls `reloadLaunchServices`: it locks the store with `UF_IMMUTABLE`, posts `AppleLanguagePreferencesChangedNotification`, and polls the `com.apple.LaunchServices.database` notification (up to 8 s) until lsd reloads. If lsd replaced the cache or did not restart, the change stays on disk and you are told to restart.
+2. **respring** — the About → Respring button presents a WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite) to restart SpringBoard. SpringBoard restarts but the device does not reboot.
 
-SDKShift’s **Respring** button (About → Respring) requests a SpringBoard relaunch via `SBSRelaunchAction` + `FBSSystemService` (private, dynamically resolved). It may be refused by the sandbox, so treat a successful request as a hint, not a guarantee; the SDK store still needs a full restart for the most reliable result.
+If the reload did not succeed, a full device restart is still supported and recommended. This is not a validated system-wide cache invalidation protocol; SpringBoard, LaunchServices and app processes may still retain different state.
 
 ## Recently tested apps
 
@@ -163,6 +165,7 @@ The default is derived locally from `ProcessInfo.operatingSystemVersion`, includ
 - [ForceDuoApp](https://github.com/34306/ForceDuoApp), baseline `65e8b68`: source of the cache engine and earlier UI. No LICENSE file was found in that downloaded snapshot. Attribution alone does not establish redistribution permission; clarify authorization or independently replace the relevant implementation.
 - [worse_query](https://github.com/forcequitOS/worse_query): bundled source declares GPL-3.0-or-later. Original copyright notices remain intact; any distribution must comply with that license.
 - [hotd0g](https://github.com/lostfnm/hotd0g): bundled source declares GPL-3.0 (vendored as `Sources/hotd0g.m/.h`). Original copyright and license notices remain intact; any distribution must comply with that license.
+- [ForceDuoApp](https://github.com/34306/ForceDuoApp) (GPL-3.0): source of the `lsd` reload (`reloadLaunchServices`) and the WebKit “NeoSpring” respring (`Sources/NeoSpring.m`, `Sources/respring.html`). The WebKit technique originates with neonmodder123, skadz108 and rooootdev, via GestaltX / Ketamine; original notices remain intact.
 - [Community SDK experiment](https://www.reddit.com/r/sideloaded/comments/1xvhqh4/release_experimental_duo_sdk_remove_the_black/): inspiration, not a universal compatibility guarantee.
 
 This is a derivative prototype distributed as an unsigned IPA for personal re-signing. If you redistribute it, account for the GPL-3.0 terms of worse_query and the unresolved licensing of the ForceDuo-derived engine.

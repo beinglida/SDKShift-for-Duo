@@ -714,11 +714,12 @@ private struct AboutScreen: View {
             Section("Respring") {
                 Button("Respring SpringBoard", systemImage: "arrow.clockwise.circle") { confirmingRespring = true }
                     .disabled(respringing)
-                Text("Best-effort relaunch of SpringBoard through private system APIs. This is not a full device restart and may be refused by the sandbox; SDK-dependent services can keep stale state.")
+                Text("Restarts SpringBoard with the WebKit “NeoSpring” page (a stack of blurred 3D layers the render server cannot composite). This is not a full device restart; the screen may briefly go to the Lock Screen.")
             }
             Section("Credits") {
                 Text("The interface, change queue, history, and service adapter were rewritten for SDKShift. The cache engine derives from ForceDuoApp; worse_query retains its copyright and GPL notices.")
                 Text("hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group.")
+                Text("The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine.")
                 Link("ForceDuoApp", destination: URL(string: "https://github.com/34306/ForceDuoApp")!)
                 Link("worse_query", destination: URL(string: "https://github.com/forcequitOS/worse_query")!)
                 Link("hotd0g", destination: URL(string: "https://github.com/lostfnm/hotd0g")!)
@@ -727,22 +728,22 @@ private struct AboutScreen: View {
         .confirmationDialog("Respring SpringBoard?", isPresented: $confirmingRespring, titleVisibility: .visible) {
             Button("Respring", role: .destructive) { runRespring() }
         } message: {
-            Text("This asks SpringBoard to relaunch. It is not a full device restart; open apps may close.")
+            Text("This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen.")
         }
     }
     private func runRespring() {
         guard !respringing else { return }
         respringing = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = FDEngine.shared.respring()
-            DispatchQueue.main.async {
-                respringing = false
-                let ok = (result["ok"] as? Bool) ?? false
-                workspace.notice = ok
-                    ? "Respring requested. This is not a full device restart."
-                    : "Respring failed. The sandbox may have refused the relaunch."
-            }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else {
+            respringing = false
+            workspace.notice = "Respring failed. No host view controller was available."
+            return
         }
+        while let presented = host.presentedViewController { host = presented }
+        respring_present(host)
+        respringing = false
     }
 }
 private struct Hotd0gProbeScreen: View {

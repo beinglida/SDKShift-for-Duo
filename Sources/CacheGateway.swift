@@ -22,6 +22,9 @@ actor CacheGateway {
         let payload = Dictionary(uniqueKeysWithValues: requests.map { ($0.id, $0.target.numbers) })
         return try FDEngine.shared.applyVersions(payload, dryRun: preview)
     }
+    func reloadLaunchServices() throws -> String {
+        return try FDEngine.shared.reloadLaunchServices()
+    }
     func log() -> String { FDEngine.shared.lastLog }
 }
 

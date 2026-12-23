@@ -171,8 +171,19 @@ final class ShiftWorkspace {
                     report += "\nApp list refresh failed: " + error.localizedDescription
                     notice = "Write succeeded, but refreshing the app list failed. Restart and scan again."
                 }
+                // Experimental: make lsd load the written cache now, then only SpringBoard is left.
+                if notice == nil {
+                    do {
+                        let reloadMessage = try await CacheGateway.shared.reloadLaunchServices()
+                        report += "\n" + reloadMessage
+                        notice = "The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed."
+                    } catch {
+                        report += "\n" + error.localizedDescription
+                        notice = "The database was written. Restart your iPhone, then check the display behavior."
+                    }
+                }
             }
-            record(preview ? "Check completed" : "Applied · Restart required", report)
+            record(preview ? "Check completed" : "Applied · Refresh ready", report)
             if notice == nil {
                 notice = preview ? "The system database was not written. Review write-access and lock results in the report." : "The database was written. Restart your iPhone, then check the display behavior."
             }
