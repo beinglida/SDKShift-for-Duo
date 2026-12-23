@@ -667,6 +667,8 @@ private struct ReportScreen: View {
 }
 private struct AboutScreen: View {
     @Environment(ShiftWorkspace.self) private var workspace
+    @State private var confirmingRespring = false
+    @State private var respringing = false
     var body: some View {
         List {
             Section("SDKShift for Duo") {
@@ -709,12 +711,36 @@ private struct AboutScreen: View {
                 }
                 Text("Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only.")
             }
+            Section("Respring") {
+                Button("Respring SpringBoard", systemImage: "arrow.clockwise.circle") { confirmingRespring = true }
+                    .disabled(respringing)
+                Text("Best-effort relaunch of SpringBoard through private system APIs. This is not a full device restart and may be refused by the sandbox; SDK-dependent services can keep stale state.")
+            }
             Section("Credits") {
                 Text("The interface, change queue, history, and service adapter were rewritten for SDKShift. The cache engine derives from ForceDuoApp; worse_query retains its copyright and GPL notices.")
                 Text("hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group.")
                 Link("ForceDuoApp", destination: URL(string: "https://github.com/34306/ForceDuoApp")!)
                 Link("worse_query", destination: URL(string: "https://github.com/forcequitOS/worse_query")!)
                 Link("hotd0g", destination: URL(string: "https://github.com/lostfnm/hotd0g")!)
+            }
+        }
+        .confirmationDialog("Respring SpringBoard?", isPresented: $confirmingRespring, titleVisibility: .visible) {
+            Button("Respring", role: .destructive) { runRespring() }
+        } message: {
+            Text("This asks SpringBoard to relaunch. It is not a full device restart; open apps may close.")
+        }
+    }
+    private func runRespring() {
+        guard !respringing else { return }
+        respringing = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = FDEngine.shared.respring()
+            DispatchQueue.main.async {
+                respringing = false
+                let ok = (result["ok"] as? Bool) ?? false
+                workspace.notice = ok
+                    ? "Respring requested. This is not a full device restart."
+                    : "Respring failed. The sandbox may have refused the relaunch."
             }
         }
     }

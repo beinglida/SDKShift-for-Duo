@@ -4,7 +4,7 @@
 
 Change the SDK version tag recorded in LaunchServices to explore app display compatibility on iPhone Duo. The quick-action default follows the device’s current iOS version (27.1 → 27.1.0; 27.2.1 → 27.2.1); each app can also use a custom SDK tag. This does not recompile apps, upgrade iOS, or guarantee native Duo layouts.
 
-> **Restart your iPhone after applying changes.** Respringing SpringBoard does not guarantee that SDK-related services and application state reload. A verified database write is not proof of a visible layout change. This project has no validated reboot-free refresh method.
+> **Restart your iPhone after applying changes.** Respringing SpringBoard does not guarantee that SDK-related services and application state reload. A verified database write is not proof of a visible layout change. The About screen offers a best-effort **Respring** button (private BackBoardServices/FrontBoardServices APIs) — it is a convenience, not a validated reboot-free refresh method.
 
 > **How it works depends on an exploit, not a signature.** Writing the LaunchServices store relies on `worse_query` (a sandbox-escape PoC), with `hotd0g` as an alternate route that does not require an App Group. Signing only decides whether the app installs and launches — it does not grant the ability to write the system database. Whether a write succeeds depends on the exploit being effective on the target iOS version.
 
@@ -87,6 +87,8 @@ The application layer was rewritten. The database engine and worse_query remain 
 The engine writes `.csstore` and verifies the file. It does not implement a validated system-wide cache invalidation protocol. SpringBoard, LaunchServices and app processes may retain different state. Restarting the desktop is not equivalent to refreshing all consumers.
 
 This does not establish that respring can never work, or that restarting `lsd` alone must work. Full device restart remains the supported workflow. worse_query provides access to certain directories, not general system-service management permissions.
+
+SDKShift’s **Respring** button (About → Respring) requests a SpringBoard relaunch via `SBSRelaunchAction` + `FBSSystemService` (private, dynamically resolved). It may be refused by the sandbox, so treat a successful request as a hint, not a guarantee; the SDK store still needs a full restart for the most reliable result.
 
 ## Recently tested apps
 

@@ -185,3 +185,12 @@
 
 // hotd0g sandbox escape diagnostics
 "hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group." = "hotd0g (GPL-3.0) ist als alternative Sandbox-Ausbruch-Route eingebunden, die keine App Group erfordert.";
+
+// respring
+"Respring" = "Respring";
+"Respring SpringBoard" = "SpringBoard-Respring";
+"Best-effort relaunch of SpringBoard through private system APIs. This is not a full device restart and may be refused by the sandbox; SDK-dependent services can keep stale state." = "Bestmöglicher Neustart von SpringBoard über private System-APIs. Dies ist kein vollständiger Geräteneustart und kann von der Sandbox abgelehnt werden; SDK-abhängige Dienste können veralteten Zustand behalten.";
+"Respring SpringBoard?" = "SpringBoard-Respring?";
+"This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "Fordert SpringBoard zum Neustart auf. Dies ist kein vollständiger Geräteneustart; geöffnete Apps können schließen.";
+"Respring requested. This is not a full device restart." = "Respring angefordert. Dies ist kein vollständiger Geräteneustart.";
+"Respring failed. The sandbox may have refused the relaunch." = "Respring fehlgeschlagen. Die Sandbox hat den Neustart möglicherweise abgelehnt.";

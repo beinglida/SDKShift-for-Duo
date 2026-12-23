@@ -154,3 +154,12 @@
 
 // hotd0g sandbox escape diagnostics
 "hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group." = "hotd0g（GPL-3.0）作为备用沙盒逃逸路由引入，无需 App Group。";
+
+// respring
+"Respring" = "注销";
+"Respring SpringBoard" = "注销 SpringBoard";
+"Best-effort relaunch of SpringBoard through private system APIs. This is not a full device restart and may be refused by the sandbox; SDK-dependent services can keep stale state." = "通过私有系统 API 尽力重启 SpringBoard。这不是整机重启，可能被沙盒拒绝；依赖 SDK 的服务可能保留旧状态。";
+"Respring SpringBoard?" = "注销 SpringBoard？";
+"This asks SpringBoard to relaunch. It is not a full device restart; open apps may close." = "这会请求 SpringBoard 重新启动。它不是整机重启；打开的应用可能会关闭。";
+"Respring requested. This is not a full device restart." = "已请求注销。这不是整机重启。";
+"Respring failed. The sandbox may have refused the relaunch." = "注销失败。沙盒可能拒绝了此次重启请求。";

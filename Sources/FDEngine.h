@@ -41,6 +41,12 @@ extern NSErrorDomain const FDErrorDomain;
 /// sandbox extensions only through resolveBookmarkData:, never writes files.
 - (NSString *)runHotd0gProbe;
 
+/// Best-effort SpringBoard relaunch (respring). Requests a relaunch through the
+/// private BackBoardServices / FrontBoardServices APIs. This is NOT a full device
+/// restart: SDK-dependent services may keep stale state. Returns
+/// @{ ok, method, detail }. May fail in the sandbox if the relaunch XPC is refused.
+- (NSDictionary<NSString *, id> *)respring;
+
 + (NSString *)deviceModel;
 @end
 

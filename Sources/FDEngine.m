@@ -902,4 +902,70 @@ static BOOL validTriple(NSArray *v) {
     }
 }
 
+/// Best-effort SpringBoard relaunch. Dynamically resolves the private BackBoardServices /
+/// FrontBoardServices classes (not in the public SDK) and asks the system service to
+/// relaunch the render server. This is not a full device restart and may be refused by
+/// the sandbox; the result reports which stage failed rather than crashing.
+- (NSDictionary<NSString *, id> *)respring {
+    [_lock lock];
+    @try {
+        [_log setString:@""];
+        dlopen("/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices", RTLD_LAZY | RTLD_LOCAL);
+        dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_LAZY | RTLD_LOCAL);
+        dlopen("/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices", RTLD_LAZY | RTLD_LOCAL);
+
+        Class actionClass = NSClassFromString(@"SBSRelaunchAction");
+        Class serviceClass = NSClassFromString(@"FBSSystemService");
+        if (!actionClass) {
+            [_log appendString:@"respring: SBSRelaunchAction class not found\n"];
+            return @{ @"ok": @NO, @"method": @"SBSRelaunchAction",
+                      @"detail": @"SBSRelaunchAction class not found (BackBoardServices unavailable)" };
+        }
+        // +[SBSRelaunchAction actionWithReason:options:targetURL:]
+        SEL makeSel = NSSelectorFromString(@"actionWithReason:options:targetURL:");
+        id action = nil;
+        if ([actionClass respondsToSelector:makeSel]) {
+            // options 4 = SBRelaunchOptionRestartRenderServer (respring), reason "respring".
+            action = ((id (*)(id, SEL, NSString *, unsigned long long, NSURL *))objc_msgSend)(
+                actionClass, makeSel, @"respring", 4, nil);
+        }
+        if (!action) {
+            [_log appendString:@"respring: could not build SBSRelaunchAction\n"];
+            return @{ @"ok": @NO, @"method": @"SBSRelaunchAction",
+                      @"detail": @"+actionWithReason:options:targetURL: returned nil" };
+        }
+        if (!serviceClass) {
+            [_log appendString:@"respring: FBSSystemService class not found\n"];
+            return @{ @"ok": @NO, @"method": @"FBSSystemService",
+                      @"detail": @"FBSSystemService class not found (FrontBoardServices unavailable)" };
+        }
+        id service = ((id (*)(id, SEL))objc_msgSend)(((id (*)(id, SEL))objc_msgSend)(
+            (id)serviceClass, NSSelectorFromString(@"alloc")), NSSelectorFromString(@"init"));
+        if (!service) {
+            [_log appendString:@"respring: could not allocate FBSSystemService\n"];
+            return @{ @"ok": @NO, @"method": @"FBSSystemService",
+                      @"detail": @"could not allocate FBSSystemService" };
+        }
+        SEL sendSel = NSSelectorFromString(@"sendActions:withResult:");
+        SEL sendOneSel = NSSelectorFromString(@"sendAction:withResult:");
+        if ([service respondsToSelector:sendSel]) {
+            ((void (*)(id, SEL, NSArray *, id))objc_msgSend)(service, sendSel, @[action], nil);
+        } else if ([service respondsToSelector:sendOneSel]) {
+            ((void (*)(id, SEL, id, id))objc_msgSend)(service, sendOneSel, action, nil);
+        } else {
+            [_log appendString:@"respring: FBSSystemService send action selector missing\n"];
+            return @{ @"ok": @NO, @"method": @"FBSSystemService",
+                      @"detail": @"sendActions:withResult: selector missing" };
+        }
+        [_log appendString:@"respring: relaunch request sent\n"];
+        return @{ @"ok": @YES, @"method": @"SBSRelaunchAction+FBSSystemService",
+                  @"detail": @"Springboard relaunch requested" };
+    } @catch (NSException *ex) {
+        [_log appendFormat:@"respring exception: %@\n", ex.reason ?: @"?"];
+        return @{ @"ok": @NO, @"method": @"exception", @"detail": ex.reason ?: @"exception" };
+    } @finally {
+        [_lock unlock];
+    }
+}
+
 @end
