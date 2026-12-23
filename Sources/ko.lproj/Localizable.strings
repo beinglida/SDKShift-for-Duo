@@ -173,3 +173,15 @@
 "Queue all changes" = "모든 변경 추가";
 
 "Includes both app groups and ignores search and filters. Replaces the pending queue; matching versions are skipped. Nothing is written until you apply." = "검색과 필터에 관계없이 두 그룹의 모든 앱을 포함합니다. 대기열을 교체하고 대상 버전과 같은 앱은 건너뜁니다. 적용 전에는 쓰지 않습니다.";
+
+// hotd0g sandbox escape diagnostics
+"Sandbox escape" = "샌드박스 탈출";
+"hotd0g diagnostics" = "hotd0g 진단";
+"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "아무것도 쓰지 않고 hotd0g 경로(VoiceShortcuts XPC → PhotosFileProvider / LocalStorage)를 탐색합니다. 읽기 전용.";
+"Probing sandbox escape…" = "샌드박스 탈출 탐색 중…";
+"No probe yet" = "아직 탐색하지 않음";
+"Run the probe to see which roots hotd0g reaches on this device." = "탐색을 실행하여 이 기기에서 hotd0g가 도달하는 루트를 확인합니다.";
+"Run probe" = "탐색 실행";
+
+// hotd0g sandbox escape diagnostics
+"hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group." = "hotd0g(GPL-3.0)은 App Group이 필요 없는 대체 샌드박스 탈출 경로로 포함됩니다.";

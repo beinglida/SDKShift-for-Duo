@@ -701,10 +701,64 @@ private struct AboutScreen: View {
                 Text("Existing SDKShift recovery data is migrated. Original values from other tools are not imported automatically.")
                 Text("App listings, reports, and recovery data stay on your device. Review app identifiers and paths before sharing reports.")
             }
+            Section("Sandbox escape") {
+                NavigationLink {
+                    Hotd0gProbeScreen()
+                } label: {
+                    Label("hotd0g diagnostics", systemImage: "wrench.and.screwdriver")
+                }
+                Text("Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only.")
+            }
             Section("Credits") {
                 Text("The interface, change queue, history, and service adapter were rewritten for SDKShift. The cache engine derives from ForceDuoApp; worse_query retains its copyright and GPL notices.")
+                Text("hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group.")
                 Link("ForceDuoApp", destination: URL(string: "https://github.com/34306/ForceDuoApp")!)
                 Link("worse_query", destination: URL(string: "https://github.com/forcequitOS/worse_query")!)
+                Link("hotd0g", destination: URL(string: "https://github.com/lostfnm/hotd0g")!)
+            }
+        }
+    }
+}
+private struct Hotd0gProbeScreen: View {
+    @State private var report = ""
+    @State private var running = false
+    var body: some View {
+        Group {
+            if running && report.isEmpty {
+                ProgressView("Probing sandbox escape…")
+            } else if report.isEmpty {
+                ContentUnavailableView("No probe yet", systemImage: "wrench.and.screwdriver",
+                                       description: Text("Run the probe to see which roots hotd0g reaches on this device."))
+            } else {
+                ScrollView {
+                    Text(report)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
+            }
+        }
+        .navigationTitle("hotd0g diagnostics")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Run probe", systemImage: "play.fill") { run() }
+                    .disabled(running)
+            }
+            if !report.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: report) { Image(systemName: "square.and.arrow.up") }
+                }
+            }
+        }
+    }
+    private func run() {
+        running = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let text = FDEngine.shared.runHotd0gProbe()
+            DispatchQueue.main.async {
+                report = text
+                running = false
             }
         }
     }

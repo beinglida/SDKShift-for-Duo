@@ -6,7 +6,9 @@ Change the SDK version tag recorded in LaunchServices to explore app display com
 
 > **Restart your iPhone after applying changes.** Respringing SpringBoard does not guarantee that SDK-related services and application state reload. A verified database write is not proof of a visible layout change. This project has no validated reboot-free refresh method.
 
-> **How it works depends on an exploit, not a signature.** Writing the LaunchServices store relies on `worse_query` (a sandbox-escape PoC). Signing only decides whether the app installs and launches — it does not grant the ability to write the system database. Whether a write succeeds depends on the exploit being effective on the target iOS version.
+> **How it works depends on an exploit, not a signature.** Writing the LaunchServices store relies on `worse_query` (a sandbox-escape PoC), with `hotd0g` as an alternate route that does not require an App Group. Signing only decides whether the app installs and launches — it does not grant the ability to write the system database. Whether a write succeeds depends on the exploit being effective on the target iOS version.
+
+The About screen’s **hotd0g diagnostics** runs a read-only probe of the `siriactionsd` VoiceShortcuts XPC route (`PhotosFileProvider` / `LocalStorage` / plain bookmark) and reports which roots it reaches on the device.
 
 ## Features
 
@@ -73,8 +75,9 @@ The Apps page puts **Modified SDK** first, followed by **Other apps**, without d
 | `Sources/ShiftInterface.swift` | Card-based app library with integrated pending-change panel, history, settings and language picker |
 | `Sources/ShiftWorkspace.swift` | Change requests, recovery points, persistence and legacy-data migration |
 | `Sources/CacheGateway.swift` | Serialized engine adapter, fresh version checks and runtime localization |
-| `Sources/FDEngine.m/.h` | Attributed upstream-derived database access, parsing and verified writes; resolves the App Group from the signed entitlements at launch |
+| `Sources/FDEngine.m/.h` | Attributed upstream-derived database access, parsing and verified writes; resolves the App Group from the signed entitlements at launch; falls back to hotd0g when worse_query fails; runs the hotd0g diagnostics probe |
 | `Sources/worse_query.m/.h` | Third-party sandbox-extension implementation |
+| `Sources/hotd0g.m/.h` | Vendored hotd0g sandbox-escape route (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage), GPL-3.0, original notices preserved |
 | `Sources/*.lproj` | Nine interface languages and localized messages |
 
 The application layer was rewritten. The database engine and worse_query remain attributed dependencies; this is not a claim of a wholly independent implementation.
@@ -157,6 +160,7 @@ The default is derived locally from `ProcessInfo.operatingSystemVersion`, includ
 
 - [ForceDuoApp](https://github.com/34306/ForceDuoApp), baseline `65e8b68`: source of the cache engine and earlier UI. No LICENSE file was found in that downloaded snapshot. Attribution alone does not establish redistribution permission; clarify authorization or independently replace the relevant implementation.
 - [worse_query](https://github.com/forcequitOS/worse_query): bundled source declares GPL-3.0-or-later. Original copyright notices remain intact; any distribution must comply with that license.
+- [hotd0g](https://github.com/lostfnm/hotd0g): bundled source declares GPL-3.0 (vendored as `Sources/hotd0g.m/.h`). Original copyright and license notices remain intact; any distribution must comply with that license.
 - [Community SDK experiment](https://www.reddit.com/r/sideloaded/comments/1xvhqh4/release_experimental_duo_sdk_remove_the_black/): inspiration, not a universal compatibility guarantee.
 
 This is a derivative prototype distributed as an unsigned IPA for personal re-signing. If you redistribute it, account for the GPL-3.0 terms of worse_query and the unresolved licensing of the ForceDuo-derived engine.

@@ -6,7 +6,9 @@
 
 > **应用修改后，请完整重启 iPhone。** 单独注销 SpringBoard 不能保证 SDK 相关服务和应用状态重新加载。数据库写入验证成功不等于界面已生效；本项目尚未验证可靠的免重启刷新方式。
 
-> **能否生效取决于漏洞，而非签名。** 写入 LaunchServices 数据库依赖 `worse_query`（沙盒逃逸 PoC）。签名只决定应用能否安装和启动，不提供写入系统数据库的能力；写入能否成功取决于该漏洞在目标 iOS 版本上是否有效。
+> **能否生效取决于漏洞，而非签名。** 写入 LaunchServices 数据库依赖 `worse_query`（沙盒逃逸 PoC），并以 `hotd0g` 作为备用路由（无需 App Group）。签名只决定应用能否安装和启动，不提供写入系统数据库的能力；写入能否成功取决于该漏洞在目标 iOS 版本上是否有效。
+
+关于页面的 **hotd0g 诊断** 会以只读方式探测 `siriactionsd` 的 VoiceShortcuts XPC 路由（`PhotosFileProvider` / `LocalStorage` / 普通书签），并报告设备上能到达哪些根目录。
 
 ## 功能
 
@@ -73,8 +75,9 @@ App Group 标识**不再写死**。应用启动时从自己的代码签名里读
 | `Sources/ShiftInterface.swift` | 卡片应用库及内嵌变更操作栏、操作记录、设置与语言选择 |
 | `Sources/ShiftWorkspace.swift` | 变更请求、恢复点、持久化与旧数据迁移 |
 | `Sources/CacheGateway.swift` | 串行引擎适配、版本复查、运行时本地化 |
-| `Sources/FDEngine.m/.h` | 注明来源的数据库访问、解析和验证写入引擎；启动时从签名的 entitlements 解析 App Group |
+| `Sources/FDEngine.m/.h` | 注明来源的数据库访问、解析和验证写入引擎；启动时从签名的 entitlements 解析 App Group；worse_query 失败时回退到 hotd0g；运行 hotd0g 诊断探测 |
 | `Sources/worse_query.m/.h` | 第三方沙盒扩展实现 |
+| `Sources/hotd0g.m/.h` | 引入的 hotd0g 沙盒逃逸路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），GPL-3.0，保留原始声明 |
 | `Sources/*.lproj` | 九种界面语言与本地化消息 |
 
 应用层已重写；数据库引擎和 worse_query 仍是注明来源的依赖，不宣称全部独立原创。
@@ -157,6 +160,7 @@ python3 Tests/check_localizations.py
 
 - [ForceDuoApp](https://github.com/34306/ForceDuoApp)，基准提交 `65e8b68`：缓存引擎和早期界面的来源。下载快照中未找到 LICENSE 文件。注明来源不等同于获得再分发授权；应厘清授权，或独立替换相关实现。
 - [worse_query](https://github.com/forcequitOS/worse_query)：随附源码声明 GPL-3.0-or-later，原版权声明已保留，任何分发都须遵守该许可。
+- [hotd0g](https://github.com/lostfnm/hotd0g)：随附源码声明 GPL-3.0（以 `Sources/hotd0g.m/.h` 引入），原版权与许可声明已保留，任何分发都须遵守该许可。
 - [社区 SDK 实验](https://www.reddit.com/r/sideloaded/comments/1xvhqh4/release_experimental_duo_sdk_remove_the_black/)：思路参考，不是通用兼容性保证。
 
 本项目为衍生原型，以未签名 IPA 形式分发供个人重签。若你再分发，请遵守 worse_query 的 GPL-3.0 条款，并注意 ForceDuo 衍生引擎尚未厘清的授权问题。

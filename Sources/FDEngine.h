@@ -36,6 +36,11 @@ extern NSErrorDomain const FDErrorDomain;
 /// Read-only: copies the active store into Documents/Diagnostics with a layout report.
 - (nullable NSString *)exportDiagnostics:(NSError **)error;
 
+/// Runs the hotd0g sandbox-escape probe (VoiceShortcuts XPC + PhotosFileProvider /
+/// LocalStorage routes) and returns a human-readable report. Read-only: it grants
+/// sandbox extensions only through resolveBookmarkData:, never writes files.
+- (NSString *)runHotd0gProbe;
+
 + (NSString *)deviceModel;
 @end
 

@@ -142,3 +142,15 @@
 "Queue all changes" = "全部加入变更";
 
 "Includes both app groups and ignores search and filters. Replaces the pending queue; matching versions are skipped. Nothing is written until you apply." = "包括两个分组的全部应用，不受搜索和筛选影响。将替换当前待处理队列，并跳过已是目标版本的应用；点击写入前不会修改系统数据。";
+
+// hotd0g sandbox escape diagnostics
+"Sandbox escape" = "沙盒逃逸";
+"hotd0g diagnostics" = "hotd0g 诊断";
+"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "探测 hotd0g 路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），不写入任何内容。仅只读。";
+"Probing sandbox escape…" = "正在探测沙盒逃逸…";
+"No probe yet" = "尚未探测";
+"Run the probe to see which roots hotd0g reaches on this device." = "运行探测，查看 hotd0g 在此设备上能到达哪些根目录。";
+"Run probe" = "运行探测";
+
+// hotd0g sandbox escape diagnostics
+"hotd0g (GPL-3.0) is vendored as an alternate sandbox-escape route that does not require an App Group." = "hotd0g（GPL-3.0）作为备用沙盒逃逸路由引入，无需 App Group。";
