@@ -43,6 +43,12 @@ private struct ShiftHome: View {
         }
         .tint(.teal)
         .alert("SDKShift", isPresented: Binding(get: { workspace.notice != nil }, set: { if !$0 { workspace.notice = nil } })) {
+            if workspace.respringReady {
+                Button("Respring SpringBoard to apply (no restart needed)") {
+                    workspace.notice = nil
+                    presentRespring(workspace: workspace)
+                }
+            }
             Button("OK") { workspace.notice = nil }
         } message: { Text(LocalizedStringKey(workspace.notice ?? "")) }
     }
@@ -611,6 +617,9 @@ private struct PendingChangesPanel: View {
             } label: {
                 Text("Pending · \(workspace.queue.count)").font(.subheadline.weight(.semibold))
             }
+            if workspace.respringReady {
+                RespringApplyButton()
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
                 VStack(alignment: .leading, spacing: 8) { actions }
@@ -663,6 +672,33 @@ private struct ReportScreen: View {
         ScrollView { Text(text).font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
             .navigationTitle("Report")
             .toolbar { ShareLink(item: text) { Image(systemName: "square.and.arrow.up") } }
+    }
+}
+/// Shared NeoSpring presentation used by About and the post-write apply button.
+@MainActor private func presentRespring(workspace: ShiftWorkspace) {
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else {
+        workspace.notice = "Respring failed. No host view controller was available."
+        return
+    }
+    while let presented = host.presentedViewController { host = presented }
+    respring_present(host)
+}
+/// Prominent post-write button: respring SpringBoard to apply, no full restart.
+private struct RespringApplyButton: View {
+    @Environment(ShiftWorkspace.self) private var workspace
+    @State private var confirming = false
+    var body: some View {
+        Button("Respring SpringBoard to apply (no restart needed)", systemImage: "arrow.clockwise.circle.fill") { confirming = true }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .frame(maxWidth: .infinity)
+            .confirmationDialog("Respring SpringBoard?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Respring", role: .destructive) { presentRespring(workspace: workspace) }
+            } message: {
+                Text("This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen.")
+            }
     }
 }
 private struct AboutScreen: View {
@@ -742,15 +778,7 @@ private struct AboutScreen: View {
     private func runRespring() {
         guard !respringing else { return }
         respringing = true
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
-            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else {
-            respringing = false
-            workspace.notice = "Respring failed. No host view controller was available."
-            return
-        }
-        while let presented = host.presentedViewController { host = presented }
-        respring_present(host)
+        presentRespring(workspace: workspace)
         respringing = false
     }
 }

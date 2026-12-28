@@ -64,6 +64,8 @@ final class ShiftWorkspace {
     var inventory: [AppEntry] = []
     var requests: [String: ChangeRequest] = [:]
     var busy = false
+    /// True after a write whose lsd reload succeeded: only a respring is left to apply.
+    var respringReady = false
     var notice: String?
     var report = "No checks have run yet."
     var archive = WorkspaceArchive()
@@ -152,6 +154,7 @@ final class ShiftWorkspace {
         let batch = queue
         let previousRecovery = archive.recovery
         notice = nil
+        respringReady = false
         busy = true
         defer { busy = false }
         do {
@@ -187,6 +190,7 @@ final class ShiftWorkspace {
                     do {
                         let reloadMessage = try await CacheGateway.shared.reloadLaunchServices()
                         report += "\n" + reloadMessage
+                        respringReady = true
                         notice = "The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed."
                     } catch {
                         report += "\n" + error.localizedDescription

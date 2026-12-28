@@ -222,3 +222,5 @@
 "Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly.";
 "Refresh" = "Refresh";
 "Save to Files" = "Save to Files";
+
+"Respring SpringBoard to apply (no restart needed)" = "Respring SpringBoard to apply (no restart needed)";
