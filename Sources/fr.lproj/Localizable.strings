@@ -177,7 +177,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "Évasion du sandbox";
 "hotd0g diagnostics" = "Diagnostics hotd0g";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "Sonde les routes hotd0g (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) sans rien écrire. Lecture seule.";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "Sonde le même chemin d’autorisation hotd0g que l’analyse et compte les entrées de chaque répertoire important.";
 "Probing sandbox escape…" = "Sondage de l’évasion du sandbox…";
 "No probe yet" = "Aucun sondage pour l’instant";
 "Run the probe to see which roots hotd0g reaches on this device." = "Lancez le sondage pour voir quelles racines hotd0g atteint sur cet appareil.";
@@ -208,3 +208,9 @@
 "Respring failed. No host view controller was available." = "Le respring a échoué. Aucun contrôleur de vue hôte n’était disponible.";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "Le rechargement de lsd et le respring WebKit NeoSpring sont portés depuis ForceDuoApp (GPL-3.0) ; la technique WebKit est de neonmodder123, skadz108 et rooootdev via GestaltX/Ketamine.";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "Diagnostic et journaux";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "Enregistre le dernier rapport d’analyse et le journal du moteur dans un fichier texte sous Documents/Diagnostics, ou partage-le directement.";
+"Refresh" = "Actualiser";
+"Save to Files" = "Enregistrer dans Fichiers";

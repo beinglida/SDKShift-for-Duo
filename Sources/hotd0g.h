@@ -42,6 +42,14 @@
 /// Receives one human-readable line per hotd0g step. Optional; may be nil.
 void hd_set_logger(void (^ _Nullable log)(NSString * _Nonnull line));
 
+/// Force Duo modification (GPL-3.0 §5a), ported for SDKShift: when YES, FPCarrier
+/// bookmarks a hidden file in this app's own Documents instead of an iCloud Drive
+/// item. A device without iCloud Drive has no iCloud carrier, and hotd0g then
+/// needs this local carrier to work at all.
+extern BOOL hd_force_local_carrier;
+/// Human-readable name of the carrier the last FPCarrier build landed on.
+extern NSString * _Nonnull hd_carrier_source;
+
 /// Connects to com.apple.siri.VoiceShortcuts.xpc and checks the harness control
 /// (getVoiceShortcutsWithCompletion:). Returns @{ ok, control, shortcutCount, ... }.
 NSDictionary<NSString *, id> * _Nonnull hd_connect(void);

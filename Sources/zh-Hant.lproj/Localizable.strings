@@ -177,7 +177,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "沙盒逃逸";
 "hotd0g diagnostics" = "hotd0g 診斷";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "探測 hotd0g 路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），不寫入任何內容。僅唯讀。";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "使用與「掃描」相同的 hotd0g 授權路徑探測，並列出各重要目錄的項目數。";
 "Probing sandbox escape…" = "正在探測沙盒逃逸…";
 "No probe yet" = "尚未探測";
 "Run the probe to see which roots hotd0g reaches on this device." = "執行探測，查看 hotd0g 在此裝置上能到達哪些根目錄。";
@@ -208,3 +208,9 @@
 "Respring failed. No host view controller was available." = "登出失敗。找不到可用的宿主視圖控制器。";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd 重新載入和 WebKit NeoSpring 登出移植自 ForceDuoApp（GPL-3.0）；WebKit 技術由 neonmodder123、skadz108 與 rooootdev 提供，經 GestaltX/Ketamine。";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "診斷與日誌";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "將最近的掃描報告與引擎日誌存成 Documents/Diagnostics 下的文字檔，或直接分享。";
+"Refresh" = "重新整理";
+"Save to Files" = "儲存到「檔案」";

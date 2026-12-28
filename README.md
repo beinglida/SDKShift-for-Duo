@@ -6,6 +6,11 @@ Change an app's SDK version tag on iPhone Duo to explore display compatibility �
 
 SDKShift edits the SDK version iOS stores for each app (in LaunchServices). The default target follows your device's iOS version (27.1 → 27.1.0, 27.2.1 → 27.2.1); you can also set any custom version per app. It does not recompile apps or upgrade iOS, and it does not guarantee native Duo layouts.
 
+## What's new in 1.0.5
+
+- **Fixed the iOS 27.3.1 "hotd0g cannot reach this path" bug.** Foundation's `stringByStandardizingPath` removes the `/private` prefix on iOS, so 1.0.4's route check never saw `Containers/Media` paths as reachable and skipped hotd0g. Paths are now standardized first and the `/private` spelling restored afterwards (the same order ForceDuo 2.1 uses).
+- Everything from 1.0.4: hotd0g-first grant layer with verified opens, persistent directory grants, local Documents carrier fallback, 608-byte Bundle layout + on-device layout discovery, newest-store selection, stale lock clear, and **About → Diagnostics & logs** export.
+
 ## Supported versions
 
 - **iOS 15.0 – 27.3.1**
@@ -89,11 +94,11 @@ After an app or iOS update, recheck and re-apply if needed.
 
 ## Troubleshooting
 
-- **"Cache found but could not open its store"** — the cache exists but the sandbox request was refused. Likely the sandbox escape is patched on that iOS build, not a signing/App Group problem.
+- **"Cache found but could not open its store"** — the cache exists but the sandbox request was refused. Open **About → Diagnostics & logs** and export the log; it shows which grant route was refused and why. On iOS 27.3.1 this was a grant-layer bug fixed in 1.0.4.
 - **"Inode scan timed out"** — scanning didn't reach the cache in time; retry.
 - **"Could not locate the LaunchServices cache"** — no matching cache found; the iOS version may be unsupported.
 - **No App Group** — re-sign with the App Groups capability enabled (the provisioning profile must include it too).
-- **About → hotd0g diagnostics** runs a read-only probe and reports which roots `hotd0g` can reach on this device.
+- **About → hotd0g diagnostics** probes the same grant path Scan uses and reports which important directories it can reach (and how many entries they list).
 
 The signing method does not change these errors: they happen after launch, so if every signer sees the same error on the same iOS build, it's the OS/exploit support, not the signature.
 

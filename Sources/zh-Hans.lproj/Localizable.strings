@@ -52,6 +52,12 @@
 "FOR DUO / COMPATIBILITY LAB" = "为 DUO 打造 / 兼容性实验室";
 "Cancel" = "取消";
 
+// Diagnostics and log export
+"Diagnostics & logs" = "诊断与日志";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "把最近的扫描报告和引擎日志保存为 Documents/Diagnostics 下的文本文件，也可以直接分享。";
+"Refresh" = "刷新";
+"Save to Files" = "存储到“文件”";
+
 // Engine messages; diagnostic traces remain verbatim.
 "Could not find or open the LaunchServices cache (iOS refused access)." = "无法找到或打开 LaunchServices 缓存（iOS 拒绝访问）。";
 "Found a LaunchServices cache but could not open its store (%@)." = "找到了 LaunchServices 缓存，但无法打开对应的数据库（%@）。";
@@ -146,7 +152,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "沙盒逃逸";
 "hotd0g diagnostics" = "hotd0g 诊断";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "探测 hotd0g 路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），不写入任何内容。仅只读。";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "使用与“扫描”相同的 hotd0g 授权路径进行探测，并列出各重要目录的条目数。";
 "Probing sandbox escape…" = "正在探测沙盒逃逸…";
 "No probe yet" = "尚未探测";
 "Run the probe to see which roots hotd0g reaches on this device." = "运行探测，查看 hotd0g 在此设备上能到达哪些根目录。";

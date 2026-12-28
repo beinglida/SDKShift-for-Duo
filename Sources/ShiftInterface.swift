@@ -703,13 +703,21 @@ private struct AboutScreen: View {
                 Text("Existing SDKShift recovery data is migrated. Original values from other tools are not imported automatically.")
                 Text("App listings, reports, and recovery data stay on your device. Review app identifiers and paths before sharing reports.")
             }
+            Section("Diagnostics & logs") {
+                NavigationLink {
+                    DiagnosticsScreen()
+                } label: {
+                    Label("Export diagnostics", systemImage: "doc.text.magnifyingglass")
+                }
+                Text("Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly.")
+            }
             Section("Sandbox escape") {
                 NavigationLink {
                     Hotd0gProbeScreen()
                 } label: {
                     Label("hotd0g diagnostics", systemImage: "wrench.and.screwdriver")
                 }
-                Text("Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only.")
+                Text("Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns.")
             }
             Section("Respring") {
                 Button("Respring SpringBoard", systemImage: "arrow.clockwise.circle") { confirmingRespring = true }
@@ -786,6 +794,107 @@ private struct Hotd0gProbeScreen: View {
             DispatchQueue.main.async {
                 report = text
                 running = false
+            }
+        }
+    }
+}
+
+/// Everything a maintainer needs for a bug report: the app/iOS identity, the last
+/// scan report and the engine's technical log (plus the journal's latest entry).
+/// UIFileSharingEnabled is on, so Documents/Diagnostics is visible in the Files app.
+private struct DiagnosticsScreen: View {
+    @Environment(ShiftWorkspace.self) private var workspace
+    @State private var text = ""
+    @State private var savedPath: String?
+    @State private var working = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(text)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let savedPath {
+                    Text(savedPath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Diagnostics & logs")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Refresh", systemImage: "arrow.clockwise") { rebuild() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                Button("Save to Files", systemImage: "square.and.arrow.down") { save() }
+                    .buttonStyle(.borderedProminent)
+                Button("Run probe", systemImage: "play.fill") { runProbe() }
+                    .disabled(working)
+            }
+            .padding()
+            .background(.bar)
+        }
+        .onAppear { rebuild() }
+    }
+
+    private func rebuild() {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        let group = FDAppGroup
+        let groupAvailable = group != "-" && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+        var lines: [String] = []
+        lines.append("SDKShift \(version) (build \(build))")
+        lines.append("iOS \(UIDevice.current.systemVersion) · \(FDEngine.deviceModel())")
+        lines.append("App Group: \(group) (\(groupAvailable ? "accessible" : "unavailable"))")
+        lines.append("Store: \(FDEngine.shared.storePath ?? "-")")
+        lines.append("Default SDK: \(workspace.defaultSDK.description)")
+        lines.append("")
+        lines.append("== Last report ==")
+        lines.append(workspace.report)
+        lines.append("")
+        lines.append("== Engine log ==")
+        let log = FDEngine.shared.lastLog
+        lines.append(log.isEmpty ? "No log yet." : log)
+        if let entry = workspace.archive.activity.first {
+            lines.append("")
+            lines.append("== Last activity ==")
+            lines.append("\(entry.date) · \(entry.title)")
+            lines.append(entry.detail)
+        }
+        text = lines.joined(separator: "\n") + "\n"
+    }
+
+    private func save() {
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Diagnostics", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let url = directory.appendingPathComponent("sdkshift-\(formatter.string(from: Date())).txt")
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            savedPath = url.path
+        } catch {
+            savedPath = error.localizedDescription
+        }
+    }
+
+    private func runProbe() {
+        guard !working else { return }
+        working = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let probe = FDEngine.shared.runHotd0gProbe()
+            DispatchQueue.main.async {
+                rebuild()
+                text += "\n== hotd0g probe ==\n" + probe
+                working = false
             }
         }
     }

@@ -131,10 +131,21 @@ final class ShiftWorkspace {
         defer { busy = false }
         do {
             inventory = try await CacheGateway.shared.inventory()
-            // Invalidate queued snapshots after every scan; require deliberate reselection.
-            requests.removeAll()
-            report = await CacheGateway.shared.log()
-        } catch { notice = error.localizedDescription; report = await CacheGateway.shared.log() }
+        } catch {
+            // The VoiceShortcuts XPC service can still be starting right after launch,
+            // and the first hotd0g grant then times out. Give it one more short chance.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            do {
+                inventory = try await CacheGateway.shared.inventory()
+            } catch {
+                notice = error.localizedDescription
+                report = await CacheGateway.shared.log()
+                return
+            }
+        }
+        // Invalidate queued snapshots after every scan; require deliberate reselection.
+        requests.removeAll()
+        report = await CacheGateway.shared.log()
     }
     func execute(preview: Bool) async {
         guard !busy, !queue.isEmpty else { return }

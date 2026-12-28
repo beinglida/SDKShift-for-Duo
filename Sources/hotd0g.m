@@ -54,6 +54,12 @@ static void (^gLog)(NSString *) = nil;
 static id gConn = nil;
 static id<HDVoiceShortcuts> gProxy = nil;
 
+// Force Duo modification (GPL-3.0 §5a), ported for SDKShift: the carrier can be
+// switched between the iCloud Drive item hotd0g was written for and a bookmark of
+// a hidden file in our own Documents (no iCloud Drive needed).
+BOOL hd_force_local_carrier = NO;
+NSString *hd_carrier_source = @"none";
+
 void hd_set_logger(void (^log)(NSString *line)) { gLog = [log copy]; }
 
 static void L(NSString *fmt, ...) {
@@ -336,6 +342,13 @@ NSDictionary *hd_connect(void) {
     BOOL timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC)) != 0;
     if (timedOut) {
         L(@"CONTROL getVoiceShortcuts -> NO REPLY within 8s");
+        // The control call is what proves the connection is alive. Leaving gProxy/gConn
+        // set after a timeout made every later hd_connect() report "reusing the live
+        // connection" even though nothing had ever answered. Clear both so a later
+        // attempt (the next candidate directory or the next scan) can reconnect.
+        gProxy = nil;
+        [gConn invalidate];
+        gConn = nil;
         [lock unlock];
         return @{ @"ok": @NO, @"protocolReal": @(real != nil),
                   @"control": @"no reply within 8s",
@@ -865,16 +878,56 @@ NSDictionary *hd_inode_sweep(unsigned long long maxInodes, double seconds) {
 /// prefix (ignored by the daemon but structurally required) and a REAL domain UUID.
 static BOOL FPCarrier(NSData **outBM, NSString **outBlob, NSString **outDomain) {
     static NSData *bm; static NSString *blob, *dom;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
+    // Force Duo modification (GPL-3.0 §5a), ported for SDKShift: rebuilt when the
+    // caller switches between the iCloud Drive carrier and the local one. This was
+    // a dispatch_once, so a device without iCloud Drive cached "no carrier" forever.
+    static int builtFor = -1;
+    if (builtFor == (int)hd_force_local_carrier) {
+        if (!bm) return NO;
+        if (outBM) *outBM = bm;
+        if (outBlob) *outBlob = blob;
+        if (outDomain) *outDomain = dom;
+        return YES;
+    }
+    bm = nil; blob = nil; dom = nil; hd_carrier_source = @"none";
+    NSString *e = nil;
+    NSData *b = nil;
+    if (!hd_force_local_carrier) {
         hd_grant(@"/private/var/mobile/Library/Mobile Documents");
-        NSString *e = nil;
-        NSData *b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
-        NSData *rec = BMRecordFor(b, 0x2070, NULL);
-        NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
-        NSArray *p = [fpid componentsSeparatedByString:@"/"];
-        if (p.count >= 4) { bm = b; blob = p[1]; dom = p[3]; }
-    });
+        b = BookmarkFor(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &e);
+    }
+    NSData *rec = BMRecordFor(b, 0x2070, NULL);
+    NSString *fpid = rec ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
+    NSArray *p = [fpid componentsSeparatedByString:@"/"];
+    if (p.count >= 4) { bm = b; blob = p[1]; dom = p[3]; hd_carrier_source = @"iCloud Drive"; }
+    // --- Force Duo modification (GPL-3.0 §5a): fallback carrier when iCloud Drive is off ---
+    // Bookmark a file in our own Documents, strip the records that pin it to its real path, and
+    // reuse its fp: prefix when it has one, else a well-formed dummy (the daemon ignores it).
+    if (!bm) {
+        NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        NSString *file = [docs stringByAppendingPathComponent:@".carrier"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:docs withIntermediateDirectories:YES attributes:nil error:nil];
+        if (![[NSFileManager defaultManager] fileExistsAtPath:file]) [[NSData data] writeToFile:file atomically:YES];
+        NSData *lb = BookmarkFor(file, &e);
+        // Drop the embedded sandbox extension and creation-option records: with them the daemon
+        // resolves the path it already knows instead of the forged fp: identifier.
+        for (NSNumber *key in @[@0xf080, @0xc001, @0xc011, @0xc012]) {
+            NSData *trimmed = RebuildWithKey(lb, key.unsignedIntValue, nil, 0, YES, NULL);
+            if (trimmed.length) lb = trimmed;
+        }
+        NSData *lrec = BMRecordFor(lb, 0x2070, NULL);
+        NSString *lid = lrec ? [[NSString alloc] initWithData:lrec encoding:NSUTF8StringEncoding] : nil;
+        NSArray *lp = [lid componentsSeparatedByString:@"/"];
+        if (lb.length) {
+            bm = lb;
+            blob = lp.count >= 4 ? lp[1] : [[NSMutableData dataWithLength:32] base64EncodedStringWithOptions:0];
+            dom = lp.count >= 4 ? lp[3] : @"";
+            hd_carrier_source = lp.count >= 4 ? @"own Documents (fp id)" : @"own Documents (synthetic id)";
+        }
+        L(@"local carrier: bookmark %luB fpid=%@", (unsigned long)lb.length, lid ?: @"none");
+    }
+    // --- end of Force Duo modification ---
+    builtFor = (int)hd_force_local_carrier;
     if (!bm) return NO;
     if (outBM) *outBM = bm;
     if (outBlob) *outBlob = blob;
@@ -1268,8 +1321,13 @@ NSDictionary *hd_photos_grant(NSString *path) {
         item = @"../../../../../Media";
         if (canonical.length > mediaRoot.length)
             item = [item stringByAppendingString:[canonical substringFromIndex:mediaRoot.length]];
-    } else if ([canonical hasPrefix:[containersRoot stringByAppendingString:@"/"]]) {
-        item = [@"../../../../" stringByAppendingString:[canonical substringFromIndex:containersRoot.length + 1]];
+    } else if ([canonical isEqualToString:containersRoot] ||
+               [canonical hasPrefix:[containersRoot stringByAppendingString:@"/"]]) {
+        // The traversal also reaches the Containers root itself (the old hasPrefix
+        // check rejected it, which made the diagnostic's "Containers root" probe fail).
+        NSString *rest = canonical.length > containersRoot.length
+            ? [canonical substringFromIndex:containersRoot.length + 1] : @"";
+        item = [@"../../../../" stringByAppendingString:rest];
     } else {
         return @{ @"ok": @NO, @"error": @"path must be under /private/var/mobile/Media or /private/var/mobile/Containers" };
     }
@@ -1279,5 +1337,3 @@ NSDictionary *hd_photos_grant(NSString *path) {
                       [result[@"urlMatches"] boolValue] && [result[@"afterOpenError"] intValue] == 0);
     return result;
 }
-
-
