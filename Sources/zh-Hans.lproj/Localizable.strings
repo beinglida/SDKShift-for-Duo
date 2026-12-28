@@ -225,3 +225,5 @@
 "Write to the LaunchServices cache?" = "写入 LaunchServices 缓存？";
 "→ original" = "→ 原始";
 "Respring SpringBoard to apply (no restart needed)" = "注销 SpringBoard（无需重启）生效";
+
+"2. Apply %lld changes" = "2. 应用 %lld 项更改";

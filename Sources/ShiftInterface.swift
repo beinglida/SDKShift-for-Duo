@@ -197,7 +197,7 @@ private struct LibraryScreen: View {
         .searchable(text: $query, prompt: "Search names or bundle IDs")
         .sheet(isPresented: $batchEditing) { BulkSDKEditor().environment(workspace) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !workspace.queue.isEmpty { PendingChangesPanel() }
+            if !workspace.queue.isEmpty || workspace.respringReady { PendingChangesPanel() }
         }
         .toolbar {
             NavigationLink { ReportScreen(text: workspace.report) } label: {
@@ -592,7 +592,7 @@ private struct SDKEditor: View {
 private struct PendingChangesPanel: View {
     @Environment(ShiftWorkspace.self) private var workspace
     @State private var confirming = false
-    @State private var expanded = false
+    @State private var expanded = true
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DisclosureGroup(isExpanded: $expanded) {
@@ -608,8 +608,8 @@ private struct PendingChangesPanel: View {
                                     if request.verifiedRecovery { Text("Verified external recovery").font(.caption).foregroundStyle(.orange) }
                                 }
                                 Spacer()
-                                Button("Remove", systemImage: "minus.circle") { workspace.requests[request.id] = nil }
-                                    .labelStyle(.iconOnly).disabled(workspace.busy)
+                                Button("Remove", systemImage: "minus.circle", role: .destructive) { workspace.requests[request.id] = nil }
+                                    .buttonStyle(.bordered).disabled(workspace.busy)
                             }
                         }
                     }.padding(.vertical, 8)
@@ -643,7 +643,7 @@ private struct PendingChangesPanel: View {
     }
     @ViewBuilder private var actions: some View {
         Button("1. Check without writing", systemImage: "checkmark.shield") { Task { await workspace.execute(preview: true) } }
-        Button("2. Apply changes", systemImage: "square.and.arrow.down") { confirming = true }
+        Button("2. Apply \(workspace.queue.count) changes", systemImage: "square.and.arrow.down") { confirming = true }
             .buttonStyle(.borderedProminent)
     }
 }
