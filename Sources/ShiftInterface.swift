@@ -43,6 +43,12 @@ private struct ShiftHome: View {
         }
         .tint(.teal)
         .alert("SDKShift", isPresented: Binding(get: { workspace.notice != nil }, set: { if !$0 { workspace.notice = nil } })) {
+            if workspace.respringReady {
+                Button("Respring SpringBoard to apply (no restart needed)") {
+                    workspace.notice = nil
+                    presentRespring(workspace: workspace)
+                }
+            }
             Button("OK") { workspace.notice = nil }
         } message: { Text(LocalizedStringKey(workspace.notice ?? "")) }
     }
@@ -191,7 +197,7 @@ private struct LibraryScreen: View {
         .searchable(text: $query, prompt: "Search names or bundle IDs")
         .sheet(isPresented: $batchEditing) { BulkSDKEditor().environment(workspace) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !workspace.queue.isEmpty { PendingChangesPanel() }
+            if !workspace.queue.isEmpty || workspace.respringReady { PendingChangesPanel() }
         }
         .toolbar {
             NavigationLink { ReportScreen(text: workspace.report) } label: {
@@ -586,7 +592,7 @@ private struct SDKEditor: View {
 private struct PendingChangesPanel: View {
     @Environment(ShiftWorkspace.self) private var workspace
     @State private var confirming = false
-    @State private var expanded = false
+    @State private var expanded = true
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             DisclosureGroup(isExpanded: $expanded) {
@@ -602,14 +608,17 @@ private struct PendingChangesPanel: View {
                                     if request.verifiedRecovery { Text("Verified external recovery").font(.caption).foregroundStyle(.orange) }
                                 }
                                 Spacer()
-                                Button("Remove", systemImage: "minus.circle") { workspace.requests[request.id] = nil }
-                                    .labelStyle(.iconOnly).disabled(workspace.busy)
+                                Button("Remove", systemImage: "minus.circle", role: .destructive) { workspace.requests[request.id] = nil }
+                                    .buttonStyle(.bordered).disabled(workspace.busy)
                             }
                         }
                     }.padding(.vertical, 8)
                 }.frame(maxHeight: 180)
             } label: {
                 Text("Pending · \(workspace.queue.count)").font(.subheadline.weight(.semibold))
+            }
+            if workspace.respringReady {
+                RespringApplyButton()
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { actions }
@@ -634,7 +643,7 @@ private struct PendingChangesPanel: View {
     }
     @ViewBuilder private var actions: some View {
         Button("1. Check without writing", systemImage: "checkmark.shield") { Task { await workspace.execute(preview: true) } }
-        Button("2. Apply changes", systemImage: "square.and.arrow.down") { confirming = true }
+        Button("2. Apply \(workspace.queue.count) changes", systemImage: "square.and.arrow.down") { confirming = true }
             .buttonStyle(.borderedProminent)
     }
 }
@@ -663,6 +672,33 @@ private struct ReportScreen: View {
         ScrollView { Text(text).font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
             .navigationTitle("Report")
             .toolbar { ShareLink(item: text) { Image(systemName: "square.and.arrow.up") } }
+    }
+}
+/// Shared NeoSpring presentation used by About and the post-write apply button.
+@MainActor private func presentRespring(workspace: ShiftWorkspace) {
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else {
+        workspace.notice = "Respring failed. No host view controller was available."
+        return
+    }
+    while let presented = host.presentedViewController { host = presented }
+    respring_present(host)
+}
+/// Prominent post-write button: respring SpringBoard to apply, no full restart.
+private struct RespringApplyButton: View {
+    @Environment(ShiftWorkspace.self) private var workspace
+    @State private var confirming = false
+    var body: some View {
+        Button("Respring SpringBoard to apply (no restart needed)", systemImage: "arrow.clockwise.circle.fill") { confirming = true }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .frame(maxWidth: .infinity)
+            .confirmationDialog("Respring SpringBoard?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Respring", role: .destructive) { presentRespring(workspace: workspace) }
+            } message: {
+                Text("This restarts SpringBoard via the WebKit NeoSpring page. It is not a full device restart; the screen may briefly go to the Lock Screen.")
+            }
     }
 }
 private struct AboutScreen: View {
@@ -703,13 +739,21 @@ private struct AboutScreen: View {
                 Text("Existing SDKShift recovery data is migrated. Original values from other tools are not imported automatically.")
                 Text("App listings, reports, and recovery data stay on your device. Review app identifiers and paths before sharing reports.")
             }
+            Section("Diagnostics & logs") {
+                NavigationLink {
+                    DiagnosticsScreen()
+                } label: {
+                    Label("Export diagnostics", systemImage: "doc.text.magnifyingglass")
+                }
+                Text("Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly.")
+            }
             Section("Sandbox escape") {
                 NavigationLink {
                     Hotd0gProbeScreen()
                 } label: {
                     Label("hotd0g diagnostics", systemImage: "wrench.and.screwdriver")
                 }
-                Text("Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only.")
+                Text("Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns.")
             }
             Section("Respring") {
                 Button("Respring SpringBoard", systemImage: "arrow.clockwise.circle") { confirmingRespring = true }
@@ -734,15 +778,7 @@ private struct AboutScreen: View {
     private func runRespring() {
         guard !respringing else { return }
         respringing = true
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
-            ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        guard var host = scene?.windows.first(where: \.isKeyWindow)?.rootViewController ?? scene?.windows.first?.rootViewController else {
-            respringing = false
-            workspace.notice = "Respring failed. No host view controller was available."
-            return
-        }
-        while let presented = host.presentedViewController { host = presented }
-        respring_present(host)
+        presentRespring(workspace: workspace)
         respringing = false
     }
 }
@@ -786,6 +822,107 @@ private struct Hotd0gProbeScreen: View {
             DispatchQueue.main.async {
                 report = text
                 running = false
+            }
+        }
+    }
+}
+
+/// Everything a maintainer needs for a bug report: the app/iOS identity, the last
+/// scan report and the engine's technical log (plus the journal's latest entry).
+/// UIFileSharingEnabled is on, so Documents/Diagnostics is visible in the Files app.
+private struct DiagnosticsScreen: View {
+    @Environment(ShiftWorkspace.self) private var workspace
+    @State private var text = ""
+    @State private var savedPath: String?
+    @State private var working = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(text)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let savedPath {
+                    Text(savedPath).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Diagnostics & logs")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Refresh", systemImage: "arrow.clockwise") { rebuild() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack {
+                Button("Save to Files", systemImage: "square.and.arrow.down") { save() }
+                    .buttonStyle(.borderedProminent)
+                Button("Run probe", systemImage: "play.fill") { runProbe() }
+                    .disabled(working)
+            }
+            .padding()
+            .background(.bar)
+        }
+        .onAppear { rebuild() }
+    }
+
+    private func rebuild() {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        let group = FDAppGroup
+        let groupAvailable = group != "-" && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
+        var lines: [String] = []
+        lines.append("SDKShift \(version) (build \(build))")
+        lines.append("iOS \(UIDevice.current.systemVersion) · \(FDEngine.deviceModel())")
+        lines.append("App Group: \(group) (\(groupAvailable ? "accessible" : "unavailable"))")
+        lines.append("Store: \(FDEngine.shared.storePath ?? "-")")
+        lines.append("Default SDK: \(workspace.defaultSDK.description)")
+        lines.append("")
+        lines.append("== Last report ==")
+        lines.append(workspace.report)
+        lines.append("")
+        lines.append("== Engine log ==")
+        let log = FDEngine.shared.lastLog
+        lines.append(log.isEmpty ? "No log yet." : log)
+        if let entry = workspace.archive.activity.first {
+            lines.append("")
+            lines.append("== Last activity ==")
+            lines.append("\(entry.date) · \(entry.title)")
+            lines.append(entry.detail)
+        }
+        text = lines.joined(separator: "\n") + "\n"
+    }
+
+    private func save() {
+        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Diagnostics", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let url = directory.appendingPathComponent("sdkshift-\(formatter.string(from: Date())).txt")
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            savedPath = url.path
+        } catch {
+            savedPath = error.localizedDescription
+        }
+    }
+
+    private func runProbe() {
+        guard !working else { return }
+        working = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let probe = FDEngine.shared.runHotd0gProbe()
+            DispatchQueue.main.async {
+                rebuild()
+                text += "\n== hotd0g probe ==\n" + probe
+                working = false
             }
         }
     }

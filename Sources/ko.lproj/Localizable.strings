@@ -177,7 +177,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "샌드박스 탈출";
 "hotd0g diagnostics" = "hotd0g 진단";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "아무것도 쓰지 않고 hotd0g 경로(VoiceShortcuts XPC → PhotosFileProvider / LocalStorage)를 탐색합니다. 읽기 전용.";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "스캔과 같은 hotd0g 권한 경로를 시험하고 각 주요 디렉터리의 항목 수를 표시합니다.";
 "Probing sandbox escape…" = "샌드박스 탈출 탐색 중…";
 "No probe yet" = "아직 탐색하지 않음";
 "Run the probe to see which roots hotd0g reaches on this device." = "탐색을 실행하여 이 기기에서 hotd0g가 도달하는 루트를 확인합니다.";
@@ -208,3 +208,9 @@
 "Respring failed. No host view controller was available." = "리스프링 실패. 사용 가능한 호스트 뷰 컨트롤러가 없습니다.";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd 재로드와 WebKit NeoSpring 리스프링은 ForceDuoApp(GPL-3.0)에서 이식했습니다. WebKit 기술은 neonmodder123, skadz108, rooootdev가 GestaltX/Ketamine을 통해 제공했습니다.";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "진단 및 로그";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "최근 스캔 보고서와 엔진 로그를 Documents/Diagnostics 아래의 텍스트 파일로 저장하거나 바로 공유합니다.";
+"Refresh" = "새로고침";
+"Save to Files" = "파일 앱에 저장";

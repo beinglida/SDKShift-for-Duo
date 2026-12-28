@@ -185,7 +185,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "Sandbox escape";
 "hotd0g diagnostics" = "hotd0g diagnostics";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only.";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns.";
 "Probing sandbox escape…" = "Probing sandbox escape…";
 "No probe yet" = "No probe yet";
 "Run the probe to see which roots hotd0g reaches on this device." = "Run the probe to see which roots hotd0g reaches on this device.";
@@ -216,3 +216,13 @@
 "Respring failed. No host view controller was available." = "Respring failed. No host view controller was available.";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine.";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "Diagnostics & logs";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly.";
+"Refresh" = "Refresh";
+"Save to Files" = "Save to Files";
+
+"Respring SpringBoard to apply (no restart needed)" = "Respring SpringBoard to apply (no restart needed)";
+
+"2. Apply %lld changes" = "2. Apply %lld changes";

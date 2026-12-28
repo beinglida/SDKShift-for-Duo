@@ -177,7 +177,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "Thoát sandbox";
 "hotd0g diagnostics" = "Chẩn đoán hotd0g";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "Thăm dò các tuyến hotd0g (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) mà không ghi gì. Chỉ đọc.";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "Thăm dò cùng đường cấp quyền hotd0g mà tính năng Quét dùng và liệt kê số mục trong từng thư mục quan trọng.";
 "Probing sandbox escape…" = "Đang thăm dò thoát sandbox…";
 "No probe yet" = "Chưa thăm dò";
 "Run the probe to see which roots hotd0g reaches on this device." = "Chạy thăm dò để xem hotd0g chạm được những gốc nào trên thiết bị này.";
@@ -208,3 +208,9 @@
 "Respring failed. No host view controller was available." = "Respring thất bại. Không có bộ điều khiển chế độ xem chủ khả dụng.";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "Việc tải lại lsd và respring WebKit NeoSpring được port từ ForceDuoApp (GPL-3.0); kỹ thuật WebKit do neonmodder123, skadz108 và rooootdev qua GestaltX/Ketamine.";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "Chẩn đoán & nhật ký";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "Lưu báo cáo quét và nhật ký engine gần nhất thành tệp văn bản trong Documents/Diagnostics, hoặc chia sẻ trực tiếp.";
+"Refresh" = "Làm mới";
+"Save to Files" = "Lưu vào Tệp";

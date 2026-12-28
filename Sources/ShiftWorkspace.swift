@@ -64,6 +64,8 @@ final class ShiftWorkspace {
     var inventory: [AppEntry] = []
     var requests: [String: ChangeRequest] = [:]
     var busy = false
+    /// True after a write whose lsd reload succeeded: only a respring is left to apply.
+    var respringReady = false
     var notice: String?
     var report = "No checks have run yet."
     var archive = WorkspaceArchive()
@@ -131,16 +133,28 @@ final class ShiftWorkspace {
         defer { busy = false }
         do {
             inventory = try await CacheGateway.shared.inventory()
-            // Invalidate queued snapshots after every scan; require deliberate reselection.
-            requests.removeAll()
-            report = await CacheGateway.shared.log()
-        } catch { notice = error.localizedDescription; report = await CacheGateway.shared.log() }
+        } catch {
+            // The VoiceShortcuts XPC service can still be starting right after launch,
+            // and the first hotd0g grant then times out. Give it one more short chance.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            do {
+                inventory = try await CacheGateway.shared.inventory()
+            } catch {
+                notice = error.localizedDescription
+                report = await CacheGateway.shared.log()
+                return
+            }
+        }
+        // Invalidate queued snapshots after every scan; require deliberate reselection.
+        requests.removeAll()
+        report = await CacheGateway.shared.log()
     }
     func execute(preview: Bool) async {
         guard !busy, !queue.isEmpty else { return }
         let batch = queue
         let previousRecovery = archive.recovery
         notice = nil
+        respringReady = false
         busy = true
         defer { busy = false }
         do {
@@ -176,6 +190,7 @@ final class ShiftWorkspace {
                     do {
                         let reloadMessage = try await CacheGateway.shared.reloadLaunchServices()
                         report += "\n" + reloadMessage
+                        respringReady = true
                         notice = "The change was loaded. Tap Respring to restart the Home Screen; no full restart is needed."
                     } catch {
                         report += "\n" + error.localizedDescription

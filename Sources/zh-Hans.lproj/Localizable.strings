@@ -52,6 +52,12 @@
 "FOR DUO / COMPATIBILITY LAB" = "为 DUO 打造 / 兼容性实验室";
 "Cancel" = "取消";
 
+// Diagnostics and log export
+"Diagnostics & logs" = "诊断与日志";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "把最近的扫描报告和引擎日志保存为 Documents/Diagnostics 下的文本文件，也可以直接分享。";
+"Refresh" = "刷新";
+"Save to Files" = "存储到“文件”";
+
 // Engine messages; diagnostic traces remain verbatim.
 "Could not find or open the LaunchServices cache (iOS refused access)." = "无法找到或打开 LaunchServices 缓存（iOS 拒绝访问）。";
 "Found a LaunchServices cache but could not open its store (%@)." = "找到了 LaunchServices 缓存，但无法打开对应的数据库（%@）。";
@@ -146,7 +152,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "沙盒逃逸";
 "hotd0g diagnostics" = "hotd0g 诊断";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "探测 hotd0g 路由（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage），不写入任何内容。仅只读。";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "使用与“扫描”相同的 hotd0g 授权路径进行探测，并列出各重要目录的条目数。";
 "Probing sandbox escape…" = "正在探测沙盒逃逸…";
 "No probe yet" = "尚未探测";
 "Run the probe to see which roots hotd0g reaches on this device." = "运行探测，查看 hotd0g 在此设备上能到达哪些根目录。";
@@ -177,3 +183,47 @@
 "Respring failed. No host view controller was available." = "注销失败。找不到可用的宿主视图控制器。";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd 重新加载和 WebKit NeoSpring 注销移植自 ForceDuoApp（GPL-3.0）；WebKit 技术由 neonmodder123、skadz108 与 rooootdev 提供，经 GestaltX/Ketamine。";
+
+"%lld apps selected" = "已选 %lld 个应用";
+"%lld pending changes" = "%lld 项待应用更改";
+"A copy of the cache is saved to Documents/Backups before writing. Restart the phone afterwards." = "写入前会把缓存副本保存到 Documents/Backups，之后请重启手机。";
+"All" = "全部";
+"Apply" = "应用";
+"Apply %lld changes" = "应用 %lld 项更改";
+"Close" = "关闭";
+"Deselect all" = "取消全选";
+"Device" = "设备";
+"Done" = "完成";
+"Enabled" = "已启用";
+"Error" = "错误";
+"Export diagnostics" = "导出诊断";
+"Filters" = "筛选";
+"Force SDK %@ via LaunchServices" = "通过 LaunchServices 强制 SDK %@";
+"Forced" = "已强制";
+"Legacy SDK" = "旧版 SDK";
+"Log" = "日志";
+"Model" = "型号";
+"Native" = "原生";
+"No apps" = "没有应用";
+"No changes" = "没有更改";
+"No log yet." = "暂无日志。";
+"No results" = "没有结果";
+"Re-apply needed" = "需要重新应用";
+"Reading the app cache…" = "正在读取应用缓存…";
+"Reload" = "重新加载";
+"Restart the iPhone Duo so apps reload the new interface." = "重启 iPhone Duo，让应用重新加载新界面。";
+"Sandbox extension PoC by Taj C (forcequit), licensed under GPL-3.0." = "沙盒扩展 PoC 作者 Taj C（forcequit），采用 GPL-3.0 许可。";
+"Search apps or bundle IDs" = "搜索应用或 Bundle ID";
+"Select all legacy apps" = "全选旧版应用";
+"Sideload" = "侧载";
+"Technical log" = "技术日志";
+"The app list could not be read yet." = "暂时无法读取应用列表。";
+"The iOS 27 look for every app" = "让每个应用都用上 iOS 27 外观";
+"Try another filter." = "换个筛选试试。";
+"Turn an app on to force SDK %@. Turn a forced app off to restore its original SDK." = "打开应用开关即强制 SDK %@；关掉已强制的应用则恢复原始 SDK。";
+"Up to date" = "已是最新";
+"Write to the LaunchServices cache?" = "写入 LaunchServices 缓存？";
+"→ original" = "→ 原始";
+"Respring SpringBoard to apply (no restart needed)" = "注销 SpringBoard（无需重启）生效";
+
+"2. Apply %lld changes" = "2. 应用 %lld 项更改";

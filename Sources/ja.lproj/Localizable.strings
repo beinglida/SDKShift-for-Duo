@@ -177,7 +177,7 @@
 // hotd0g sandbox escape diagnostics
 "Sandbox escape" = "サンドボックス脱出";
 "hotd0g diagnostics" = "hotd0g 診断";
-"Probe the hotd0g routes (VoiceShortcuts XPC → PhotosFileProvider / LocalStorage) without writing anything. Read-only." = "hotd0g の経路（VoiceShortcuts XPC → PhotosFileProvider / LocalStorage）を何も書き込まずに調査します。読み取り専用。";
+"Probe the same hotd0g grant path Scan uses and list how many entries each important directory returns." = "スキャンと同じ hotd0g の許可経路を調べ、重要な各ディレクトリの項目数を表示します。";
 "Probing sandbox escape…" = "サンドボックス脱出を調査中…";
 "No probe yet" = "まだ調査していません";
 "Run the probe to see which roots hotd0g reaches on this device." = "調査を実行し、このデバイスで hotd0g が到達できるルートを確認します。";
@@ -208,3 +208,9 @@
 "Respring failed. No host view controller was available." = "リスポーンに失敗しました。利用可能なホストビューコントローラーがありません。";
 
 "The lsd reload and WebKit NeoSpring respring are ported from ForceDuoApp (GPL-3.0); the WebKit technique is by neonmodder123, skadz108 and rooootdev via GestaltX/Ketamine." = "lsd の再読み込みと WebKit NeoSpring リスポーンは ForceDuoApp（GPL-3.0）から移植しました。WebKit 技術は neonmodder123、skadz108、rooootdev による GestaltX/Ketamine 由来です。";
+
+// Diagnostics and log export
+"Diagnostics & logs" = "診断とログ";
+"Save the last scan report and engine log as a text file in Documents/Diagnostics, or share it directly." = "直近のスキャンレポートとエンジンログを Documents/Diagnostics のテキストファイルに保存するか、直接共有します。";
+"Refresh" = "更新";
+"Save to Files" = "ファイルに保存";

@@ -56,12 +56,14 @@ __attribute__((constructor)) static void FDResolveAppGroup(void) {
 NSErrorDomain const FDErrorDomain = @"ForceDuo";
 
 // LaunchServices "Bundle" record layouts (CoreServicesStore v2), keyed by record size.
-// 604 bytes: iOS 27.3. 592 bytes: iOS 27.1, verified against this Duo's store.
+// 608 bytes: iOS 27.3 beta 3 / 27.3 final / 27.3.1. 604 bytes: earlier iOS 27.3 betas.
+// 592 bytes: iOS 27.1, verified against this Duo's store.
 typedef struct {
     uint32_t size;
     NSUInteger identifier, identifier2, kind, sdk, name, name2, signer, bundleName, placeholder;
 } FDLayout;
 static const FDLayout kLayouts[] = {
+    {608, 0x0c, 0x18, 0x1c, 0x48, 0x78, 0x08, 0x88, 0x148, 0x248},
     {604, 0x0c, 0x18, 0x1c, 0x48, 0x78, 0x08, 0x88, 0x144, 0x244},
     {592, 0x0c, 0x14, 0x18, 0x44, 0x74, 0x08, 0x84, 0x140, 0x23c},
 };
@@ -173,6 +175,161 @@ static BOOL storeTables(NSData *store, FDTables *tables, NSMutableString *log) {
     return YES;
 }
 
+#pragma mark - Layout discovery
+
+// Ported from ForceDuoApp 2.1 (GPL-3.0). Record layouts change between iOS builds.
+// When the record size is not one of the verified layouts, the field offsets are
+// worked out from the records themselves: every user app has a placeholder path, a
+// bundle name, the identifier twice and two version triples (SDK >= minimum OS).
+static const NSUInteger kNoField = NSUIntegerMax;
+static FDLayout gDiscovered[4];
+static int gDiscoveredCount;
+
+static BOOL fdLooksLikeIdentifier(NSString *text) {
+    return text.length >= 3 && [text containsString:@"."] && ![text containsString:@" "] &&
+           ![text containsString:@"/"];
+}
+
+static NSUInteger fdBest(const NSUInteger *counts, NSUInteger fields, NSUInteger minimum) {
+    NSUInteger best = kNoField, top = 0;
+    for (NSUInteger f = 0; f < fields; ++f) if (counts[f] > top) { top = counts[f]; best = f; }
+    return top >= minimum ? best * 4 : kNoField;
+}
+
+static const FDLayout *discoverLayout(NSData *store, FDTables *tables, uint32_t size, NSMutableString *log) {
+    for (int i = 0; i < gDiscoveredCount; ++i)
+        if (gDiscovered[i].size == size) return gDiscovered[i].placeholder == kNoField ? NULL : &gDiscovered[i];
+    if (size < 0x100 || size > 4096 || (size & 3) || gDiscoveredCount >= 4) return NULL;
+    const uint8_t *bytes = store.bytes;
+    NSUInteger fields = size / 4;
+    NSMutableArray<NSNumber *> *bodies = [NSMutableArray array];
+    for (NSNumber *entry in tables->bundles.allValues) {
+        NSUInteger unit = entry.unsignedIntegerValue;
+        if (fd_u32(bytes, unit + 4) == size && unit + 8 + size <= store.length) [bodies addObject:@(unit + 8)];
+    }
+    NSUInteger *counts = calloc(fields * 4, sizeof(NSUInteger));
+    NSUInteger *holder = counts, *apps = counts + fields, *signers = counts + 2 * fields, *idents = counts + 3 * fields;
+    FDLayout L = { .size = size };
+    const FDLayout *result = NULL;
+    NSMutableArray<NSNumber *> *users = [NSMutableArray array];
+    NSUInteger holderOffset = kNoField;
+    do {
+        for (NSNumber *body in bodies)
+            for (NSUInteger f = 0; f < fields; ++f)
+                if ([fdRecordText(store, tables->strings, body.unsignedIntegerValue, f * 4) hasSuffix:@"/SerializedPlaceholder.ipa"]) holder[f]++;
+        L.placeholder = holderOffset = fdBest(holder, fields, 3);
+        if (L.placeholder == kNoField) break;
+        for (NSNumber *body in bodies)
+            if ([fdRecordText(store, tables->strings, body.unsignedIntegerValue, L.placeholder) hasSuffix:@"/SerializedPlaceholder.ipa"]) [users addObject:body];
+        NSUInteger n = users.count, most = n - n / 10;
+        NSMutableArray<NSMutableSet *> *distinct = [NSMutableArray array];
+        for (NSUInteger f = 0; f < fields; ++f) [distinct addObject:[NSMutableSet set]];
+        for (NSNumber *body in users) {
+            for (NSUInteger f = 0; f < fields; ++f) {
+                NSString *text = fdRecordText(store, tables->strings, body.unsignedIntegerValue, f * 4);
+                if (!text.length) continue;
+                if ([text hasSuffix:@".app"] && ![text containsString:@"/"]) apps[f]++;
+                if ([text isEqualToString:@"Apple iPhone OS Application Signing"]) signers[f]++;
+                if (fdLooksLikeIdentifier(text)) { idents[f]++; [distinct[f] addObject:text]; }
+            }
+        }
+        L.bundleName = fdBest(apps, fields, most);
+        L.signer = fdBest(signers, fields, 1);
+        if (L.bundleName == kNoField) break;
+        // Identifier: first field that is a distinct identifier in (nearly) every record, and its twin.
+        L.identifier = L.identifier2 = kNoField;
+        for (NSUInteger f = 0; f < fields && L.identifier == kNoField; ++f)
+            if (idents[f] >= most && distinct[f].count + 1 >= idents[f]) L.identifier = f * 4;
+        if (L.identifier == kNoField) break;
+        // The twin is followed by the record kind (2 for an app). Other copies of the identifier may sit in
+        // between, and a few records (placeholders) differ, so neither "first match" nor "every record" works.
+        for (NSUInteger f = L.identifier / 4 + 1; f + 1 < fields && L.identifier2 == kNoField; ++f) {
+            NSUInteger same = 0;
+            for (NSNumber *body in users)
+                if (fd_u32(bytes, body.unsignedIntegerValue + f * 4) == fd_u32(bytes, body.unsignedIntegerValue + L.identifier) &&
+                    fd_u32(bytes, body.unsignedIntegerValue + f * 4 + 4) == 2) same++;
+            if (same >= most) L.identifier2 = f * 4;
+        }
+        if (L.identifier2 == kNoField || L.identifier2 + 8 > size) break;
+        L.kind = L.identifier2 + 4;
+        // Version triples: three 64-bit numbers that look like an OS version in every record.
+        NSMutableArray<NSNumber *> *triples = [NSMutableArray array];
+        for (NSUInteger offset = 0; offset + 24 <= size; offset += 4) {
+            NSUInteger plausible = 0;
+            for (NSNumber *body in users) {
+                uint64_t v[3];
+                memcpy(v, bytes + body.unsignedIntegerValue + offset, sizeof(v));
+                if (v[0] >= 8 && v[0] <= 60 && v[1] <= 30 && v[2] <= 30) plausible++;
+            }
+            if (plausible >= n - n / 20) [triples addObject:@(offset)];
+        }
+        // The SDK is the triple that is never below any of the others (an app's SDK >= its minimum OS).
+        L.sdk = kNoField;
+        for (NSNumber *candidate in triples) {
+            BOOL top = YES, differs = triples.count == 1;
+            for (NSNumber *other in triples) {
+                if (other == candidate) continue;
+                NSUInteger below = 0;      // a few records may have been set below their minimum OS by hand
+                for (NSNumber *body in users) {
+                    uint64_t a[3], b[3];
+                    memcpy(a, bytes + body.unsignedIntegerValue + candidate.unsignedIntegerValue, sizeof(a));
+                    memcpy(b, bytes + body.unsignedIntegerValue + other.unsignedIntegerValue, sizeof(b));
+                    uint64_t x = a[0] * 10000 + a[1] * 100 + a[2], y = b[0] * 10000 + b[1] * 100 + b[2];
+                    if (x < y) below++;
+                    if (x > y) differs = YES;
+                }
+                if (below > n / 10) top = NO;
+            }
+            if (top && differs) {
+                if (L.sdk != kNoField) { L.sdk = kNoField; break; }   // two equally good answers: refuse
+                L.sdk = candidate.unsignedIntegerValue;
+            }
+        }
+        if (L.sdk == kNoField) break;
+        // Our own record: confirms the identifier field and the SDK, and finds the display-name fields.
+        NSString *ownID = NSBundle.mainBundle.bundleIdentifier;
+        NSString *ownName = NSBundle.mainBundle.infoDictionary[@"CFBundleDisplayName"] ?: NSBundle.mainBundle.infoDictionary[@"CFBundleName"];
+        NSArray<NSString *> *ownSDK = [NSBundle.mainBundle.infoDictionary[@"DTPlatformVersion"] componentsSeparatedByString:@"."];
+        L.name = L.name2 = kNoField;
+        // A discovered layout is only used when our own record proves the SDK field: nothing is
+        // ever written through an offset that was merely guessed.
+        BOOL contradicted = NO, confirmed = NO;
+        for (NSNumber *body in users) {
+            if (![fdRecordText(store, tables->strings, body.unsignedIntegerValue, L.identifier) isEqualToString:ownID]) continue;
+            uint64_t v[3];
+            memcpy(v, bytes + body.unsignedIntegerValue + L.sdk, sizeof(v));
+            if (ownSDK.count < 2) continue;
+            if (v[0] != (uint64_t)ownSDK[0].integerValue || v[1] != (uint64_t)ownSDK[1].integerValue) contradicted = YES;
+            else confirmed = YES;
+            for (NSUInteger f = 0; f < fields && ownName.length; ++f) {
+                if (![fdRecordText(store, tables->strings, body.unsignedIntegerValue, f * 4) isEqualToString:ownName]) continue;
+                if (L.name2 == kNoField) L.name2 = f * 4; else if (L.name == kNoField) L.name = f * 4;
+            }
+        }
+        if (contradicted || !confirmed) break;
+        if (L.name == kNoField) L.name = L.name2;
+        gDiscovered[gDiscoveredCount] = L;
+        result = &gDiscovered[gDiscoveredCount++];
+    } while (0);
+    free(counts);
+    if (!result && gDiscoveredCount < 4) {      // remembered as a failure (for this run only)
+        FDLayout failed = L;
+        failed.placeholder = kNoField;
+        gDiscovered[gDiscoveredCount++] = failed;
+    }
+    if (result) {
+        [log appendFormat:@"Unknown Bundle record size %u: discovered layout (sdk offset 0x%lx, %lu user records).\n",
+            size, (unsigned long)L.sdk, (unsigned long)users.count];
+    } else if (users.count) {
+        [log appendFormat:@"Unknown Bundle record size %u: layout discovery failed.\n", size];
+    }
+    return result;
+}
+
+static NSString *fdField(NSData *store, NSDictionary *strings, NSUInteger body, NSUInteger field) {
+    return field == kNoField ? nil : fdRecordText(store, strings, body, field);
+}
+
 static NSArray<FDAppRecord *> *parseApps(NSData *store, NSMutableString *log) {
     FDTables tables;
     if (!storeTables(store, &tables, log)) return nil;
@@ -185,6 +342,7 @@ static NSArray<FDAppRecord *> *parseApps(NSData *store, NSMutableString *log) {
         uint32_t size = fd_u32(bytes, unit + 4);
         [sizes addObject:@(size)];
         const FDLayout *L = layoutForSize(size);
+        if (!L) L = discoverLayout(store, &tables, size, log);
         if (!L) continue;
         NSUInteger body = unit + 8;
         uint32_t key = fd_u32(bytes, body + L->identifier);
@@ -210,13 +368,13 @@ static NSArray<FDAppRecord *> *parseApps(NSData *store, NSMutableString *log) {
             [log appendFormat:@"Implausible SDK for %@ (%llu.%llu.%llu); layout mismatch.\n", identifier, sdk[0], sdk[1], sdk[2]];
             return nil;
         }
-        NSString *name = fdRecordText(store, tables.strings, body, L->name);
-        if (!name.length) name = fdRecordText(store, tables.strings, body, L->name2);
+        NSString *name = fdField(store, tables.strings, body, L->name);
+        if (!name.length) name = fdField(store, tables.strings, body, L->name2);
         if (!name.length) name = [bundleName stringByDeletingPathExtension];
         FDAppRecord *app = [FDAppRecord new];
         app.bundleID = identifier;
         app.name = name.length ? name : identifier;
-        app.signer = fdRecordText(store, tables.strings, body, L->signer) ?: @"";
+        app.signer = fdField(store, tables.strings, body, L->signer) ?: @"";
         app.containerUUID = parent.lastPathComponent;
         app.bundleName = bundleName;
         app.sdkOffset = offset;
@@ -395,58 +553,187 @@ static NSArray<NSString *> *mappedStoreDirectories(NSMutableString *log) {
     return dirs.array;
 }
 
+// hotd0g grants are process-wide. ForceDuo 2.1 (the build that still works on
+// iOS 27.3.1) keeps the consumed extension for the lifetime of the app and remembers
+// every granted directory: a scope on a directory covers everything below it.
+// Releasing it after each access and granting every child directory again was one
+// of the differences from ForceDuo; keep them instead.
+static const int64_t FDPersistentGrant = INT64_MAX;
+static NSMutableArray<NSString *> *gHotd0gTrees;
+static NSMutableArray<NSNumber *> *gHotd0gHandles;
+static NSObject *gGrantLock;
+
+/// Lock and lazily create the hotd0g grant bookkeeping arrays (use with @synchronized).
+static NSObject *FDGrantLock(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        gGrantLock = [NSObject new];
+        gHotd0gTrees = [NSMutableArray array];
+        gHotd0gHandles = [NSMutableArray array];
+    });
+    return gGrantLock;
+}
+
 @interface FDAccess : NSObject
-@property (nonatomic) int64_t token;
-@property (nonatomic) int64_t hotd0gToken;   // handle from sandbox_extension_consume via hotd0g
+@property (nonatomic) int64_t token;   // worse_query handle or FDPersistentGrant
 @property (nonatomic) int dir;
 @property (nonatomic, copy) NSString *directory;
 @property (nonatomic, copy) NSString *storeName;
 @end
 @implementation FDAccess
 - (instancetype)init {
-    if ((self = [super init])) {
-        _token = -1;
-        _hotd0gToken = -1;
-        _dir = -1;
-    }
+    if ((self = [super init])) { _token = -1; _dir = -1; }
     return self;
 }
 - (void)close {
     if (self.dir >= 0) close(self.dir);
     self.dir = -1;
-    worse_query_release(self.token);
+    // Never release a hotd0g grant: it is process-wide and lives until the app exits.
+    if (self.token >= 0 && self.token != FDPersistentGrant) worse_query_release(self.token);
     self.token = -1;
-    if (self.hotd0gToken >= 0) {
-        sandbox_extension_release(self.hotd0gToken);
-        self.hotd0gToken = -1;
-    }
 }
 - (NSString *)storePath { return [self.directory stringByAppendingPathComponent:self.storeName]; }
 @end
 
-/// hotd0g grants the sandbox extension inside the daemon response and consumes it
-/// process-wide. Returns the consumed handle (>= 0) on success, or -1 on failure.
-/// Picks the route by target area: PhotosFileProvider for Containers/Media,
-/// LocalStorage (fid=<inode>) for Library.
-static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **outResult) {
-    NSString *canonical = directory;
-    if ([canonical hasPrefix:@"/var/"]) canonical = [@"/private" stringByAppendingString:canonical];
-    canonical = [canonical stringByStandardizingPath];
-    NSDictionary *result = nil;
-    if ([canonical hasPrefix:@"/private/var/mobile/Containers"] ||
-        [canonical hasPrefix:@"/private/var/mobile/Media"]) {
-        result = hd_photos_grant(canonical);
-    } else if ([canonical hasPrefix:@"/private/var/mobile/Library"]) {
-        result = hd_fid_grant(canonical);
-    } else {
-        result = hd_grant(canonical);
+static NSString *FDPrivatePath(NSString *path) {
+    // On iOS -stringByStandardizingPath turns /private/var/... into /var/... .
+    // The 1.0.3/1.0.4 order added /private BEFORE standardizing, so the prefix was
+    // stripped again and every Containers path fell through to the plain bookmark
+    // route (hd_grant) instead of the PhotosFileProvider traversal that works.
+    // Standardize first, then put the canonical /private spelling back, exactly like
+    // ForceDuo 2.1's canonical() does.
+    NSString *clean = path.stringByStandardizingPath;
+    if ([clean hasPrefix:@"/var/"]) clean = [@"/private" stringByAppendingString:clean];
+    return clean;
+}
+
+static BOOL FDPathInside(NSString *path, NSString *tree) {
+    return [path isEqualToString:tree] || [path hasPrefix:[tree stringByAppendingString:@"/"]];
+}
+
+// Only a sandbox denial (EPERM) means a grant did not help; EACCES is ordinary
+// file permissions, which a sandbox extension never changes.
+static BOOL FDPathOpens(NSString *path) {
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd >= 0) { close(fd); return YES; }
+    return errno != EPERM;
+}
+
+/// All App Groups in this process's signed entitlements (may be empty).
+static NSArray<NSString *> *FDEntitledAppGroups(void) {
+    NSMutableArray<NSString *> *groups = [NSMutableArray array];
+    SecTaskRef task = SecTaskCreateFromSelf(NULL);
+    if (!task) return groups;
+    CFTypeRef value = SecTaskCopyValueForEntitlement(task, CFSTR("com.apple.security.application-groups"), NULL);
+    if (value) {
+        if (CFGetTypeID(value) == CFArrayGetTypeID())
+            for (id group in (__bridge NSArray *)value)
+                if ([group isKindOfClass:NSString.class]) [groups addObject:group];
+        CFRelease(value);
     }
-    if (outResult) *outResult = result;
-    NSNumber *handle = result[@"handle"];
-    if ([result[@"ok"] boolValue] && [handle isKindOfClass:NSNumber.class] && handle.longLongValue >= 0) {
-        return handle.longLongValue;
+    CFRelease(task);
+    return groups;
+}
+
+/// Tries hotd0g for one directory: the PhotosFileProvider route for Containers and
+/// Media, the LocalStorage fid route for Library, and the plain bookmark route
+/// otherwise. A result only counts after it really opens the target. When the
+/// iCloud Drive carrier is missing or refused, the local Documents carrier is
+/// tried too (ForceDuo 2.1's "works without iCloud Drive" fix). A successful
+/// extension is kept for the lifetime of the app and its directory is remembered,
+/// so descendants need no second grant. Returns a handle (or FDPersistentGrant),
+/// or -1 when no route worked.
+static int64_t FDHotd0gGrant(NSString *directory, NSString **detail) {
+    NSString *target = FDPrivatePath(directory);
+    @synchronized (FDGrantLock()) {
+        for (NSString *tree in gHotd0gTrees) {
+            if (FDPathInside(target, tree) && FDPathOpens(target)) {
+                if (detail) *detail = @"hotd0g (already granted)";
+                return FDPersistentGrant;
+            }
+        }
+
+        BOOL photos = FDPathInside(target, @"/private/var/mobile/Containers") ||
+                      FDPathInside(target, @"/private/var/mobile/Media");
+        BOOL library = FDPathInside(target, @"/private/var/mobile/Library");
+        if (!photos && !library) {
+            // hotd0g reaches only these trees (the original hotd0g route does not
+            // cover /private/var/db/lsd or /private/var/containers/Data/System).
+            if (detail) *detail = [NSString stringWithFormat:@"hotd0g cannot reach this path (%@)", target];
+            return -1;
+        }
+
+        NSDictionary *reply = nil;
+        BOOL granted = NO, noCarrierAnywhere = YES;
+        BOOL startedLocal = hd_force_local_carrier;
+        for (int pass = 0; pass < 2 && !granted; ++pass) {
+            if (pass == 1) {
+                if (startedLocal) break;
+                hd_force_local_carrier = YES;   // no iCloud Drive: use the Documents carrier
+            }
+            reply = photos ? hd_photos_grant(target)
+                    : hd_fid_grant(target);
+            granted = [reply[@"ok"] boolValue] && FDPathOpens(target);
+            if (![reply[@"error"] isEqual:@"no carrier"]) noCarrierAnywhere = NO;
+        }
+        // The local carrier did not help either: go back to iCloud Drive for the next path.
+        if (!granted && !startedLocal && !noCarrierAnywhere) hd_force_local_carrier = NO;
+        if (!granted) {
+            if (detail) {
+                NSString *error = reply[@"error"] ?: reply[@"detail"];
+                if ([error isEqualToString:@"no carrier"])
+                    error = @"no carrier bookmark (iCloud Drive and Documents both unavailable)";
+                *detail = [NSString stringWithFormat:@"hotd0g refused (%@%@%@)",
+                    reply[@"stage"] ?: reply[@"state"] ?: @"?", error.length ? @", " : @"", error ?: @""];
+            }
+            return -1;
+        }
+        [gHotd0gTrees addObject:target];
+        NSNumber *handle = reply[@"handle"];
+        if ([handle isKindOfClass:NSNumber.class] && handle.longLongValue >= 0)
+            [gHotd0gHandles addObject:handle];   // deliberately never released
+        if (detail) *detail = [NSString stringWithFormat:@"hotd0g %@ via %@ carrier",
+            reply[@"tokenClass"] ?: @"?", hd_force_local_carrier ? @"local" : @"iCloud Drive"];
+        return FDPersistentGrant;
     }
+}
+
+/// The older worse_query route. iOS 27.3 beta 2 and later patched it, so it is only
+/// a fallback now; a token that does not really open the target is discarded so the
+/// hotd0g grant above still gets its chance.
+static int64_t FDWorseQueryGrant(NSString *directory, NSString **detail) {
+    NSMutableArray<NSString *> *groups = [NSMutableArray array];
+    if (FDAppGroup.length) [groups addObject:FDAppGroup];
+    for (NSString *group in FDEntitledAppGroups())
+        if (![groups containsObject:group]) [groups addObject:group];
+    BOOL usable = NO;
+    for (NSString *group in groups) {
+        if (![NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:group]) continue;
+        usable = YES;
+        for (int pass = 0; pass < 2; ++pass) {
+            int64_t token = worse_query(directory, group, pass == 1, true);
+            if (token < 0) continue;
+            if (FDPathOpens(directory)) {
+                if (detail) *detail = [NSString stringWithFormat:@"worse_query %@ flags", pass ? @"alt" : @"standard"];
+                return token;
+            }
+            worse_query_release(token);   // issued but useless here
+        }
+    }
+    if (detail) *detail = usable ? @"worse_query refused" : @"worse_query unavailable (no usable App Group)";
     return -1;
+}
+
+/// hotd0g first (works on iOS 15 - 27.3.1 and needs no App Group), then worse_query
+/// (works up to iOS 27.3 beta 1). Every accepted grant has been verified to open dir.
+static int64_t FDGrantAccess(NSString *directory, NSString **detail) {
+    NSString *hdDetail = nil;
+    int64_t handle = FDHotd0gGrant(directory, &hdDetail);
+    if (handle >= 0) { if (detail) *detail = hdDetail; return handle; }
+    NSString *wqDetail = nil;
+    int64_t token = FDWorseQueryGrant(directory, &wqDetail);
+    if (detail) *detail = [NSString stringWithFormat:@"%@; %@", hdDetail ?: @"hotd0g", wqDetail ?: @"worse_query"];
+    return token;
 }
 
 @implementation FDEngine {
@@ -493,33 +780,14 @@ static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **out
         if (!quiet) [_log appendFormat:@"  %@ → path missing (ENOENT)\n", directory];
         return nil;
     }
-    int64_t token = worse_query(directory, FDAppGroup, false, true);
-    if (quiet) {
-        if (token < 0) token = worse_query(directory, FDAppGroup, true, true);
-    } else if (token < 0) {
-        int64_t alt = worse_query(directory, FDAppGroup, true, true);
-        [_log appendFormat:@"  %@ → token %lld / alt %lld\n", directory, token, alt];
-        token = alt;
-    } else {
-        [_log appendFormat:@"  %@ → token %lld\n", directory, token];
-    }
-    int64_t hotToken = -1;
-    if (token < 0) {
-        // worse_query failed (e.g. no App Group entitlement, or the container
-        // manager rejected the query). Fall back to the hotd0g route, which
-        // reaches the same roots through siriactionsd's VoiceShortcuts XPC.
-        NSDictionary *result = nil;
-        hotToken = FDHotd0gTokenForDirectory(directory, &result);
-        [_log appendFormat:@"  %@ → worse_query %lld; hotd0g %@ (stage %@, %@)\n",
-            directory, token, hotToken >= 0 ? @"granted" : @"failed",
-            result[@"stage"] ?: result[@"state"] ?: @"?", result[@"error"] ?: result[@"detail"] ?: @"-"];
-    }
-    if (token < 0 && hotToken < 0) return nil;
+    NSString *grant = nil;
+    int64_t token = FDGrantAccess(directory, &grant);
+    if (!quiet || token < 0) [_log appendFormat:@"  %@ → %@ (%lld)\n", directory, grant ?: @"no grant", token];
+    if (token < 0) return nil;
     int dir = open(directory.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (dir < 0) {
         if (!quiet) [_log appendFormat:@"    open dir errno %d\n", errno];
-        worse_query_release(token);
-        if (hotToken >= 0) sandbox_extension_release(hotToken);
+        if (token != FDPersistentGrant) worse_query_release(token);
         return nil;
     }
     NSArray *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:directory error:nil];
@@ -537,13 +805,11 @@ static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **out
     }
     if (!best) {
         close(dir);
-        worse_query_release(token);
-        if (hotToken >= 0) sandbox_extension_release(hotToken);
+        if (token != FDPersistentGrant) worse_query_release(token);
         return nil;
     }
     FDAccess *access = [FDAccess new];
     access.token = token;
-    access.hotd0gToken = hotToken;
     access.dir = dir;
     access.directory = directory;
     access.storeName = best;
@@ -586,27 +852,38 @@ static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **out
     }
     for (NSString *root in @[@"/private/var/mobile/Containers/Data/InternalDaemon",
                               @"/private/var/containers/Data/System"]) {
-        int64_t token = worse_query(root, FDAppGroup, false, true);
-        if (token < 0) token = worse_query(root, FDAppGroup, true, true);
-        int64_t hotToken = -1;
-        if (token < 0) {
-            NSDictionary *result = nil;
-            hotToken = FDHotd0gTokenForDirectory(root, &result);
-        }
+        NSString *rootGrant = nil;
+        int64_t token = FDGrantAccess(root, &rootGrant);
         NSError *listError = nil;
-        NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:&listError];
-        worse_query_release(token);
-        if (hotToken >= 0) sandbox_extension_release(hotToken);
-        [_log appendFormat:@"Root %@: token %lld (hotd0g %lld), %lu entries, error %ld\n", root, token, hotToken,
+        NSArray<NSString *> *names = token >= 0
+            ? [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:&listError] : @[];
+        if (token >= 0 && token != FDPersistentGrant) worse_query_release(token);
+        [_log appendFormat:@"Root %@: %@, %lu entries, error %ld\n", root, rootGrant ?: @"no grant",
             (unsigned long)names.count, (long)listError.code];
+        // Old or foreign containers can hold a copy of the store too: take the one lsd wrote last.
+        FDAccess *newest = nil;
+        struct timespec newestTime = {0};
         for (NSString *name in names) {
             if (![[NSUUID alloc] initWithUUIDString:name] && ![name hasPrefix:@"com.apple.lsd"]) continue;
             NSString *directory = [[root stringByAppendingPathComponent:name] stringByAppendingPathComponent:@"Library/Caches"];
             if ([candidates containsObject:directory]) continue;
             [candidates addObject:directory];
             FDAccess *access = [self accessDirectory:directory quiet:YES];
-            if (access) return [self rememberAccess:access];
+            if (!access) continue;
+            struct stat storeStat;
+            if (fstatat(access.dir, access.storeName.fileSystemRepresentation, &storeStat, AT_SYMLINK_NOFOLLOW) != 0) {
+                [access close];
+                continue;
+            }
+            if (!newest || storeStat.st_mtimespec.tv_sec > newestTime.tv_sec) {
+                [newest close];
+                newest = access;
+                newestTime = storeStat.st_mtimespec;
+            } else {
+                [access close];
+            }
         }
+        if (newest) return [self rememberAccess:newest];
     }
     FDScanOutcome scanOutcome;
     NSArray<NSString *> *scanned = inodeScanStoreDirectories(_log, &scanOutcome);
@@ -651,6 +928,19 @@ static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **out
     return data.length >= 0x64 ? data : nil;
 }
 
+/// A reload attempt that was interrupted can leave the store flagged UF_IMMUTABLE.
+/// Clear it (ported from ForceDuo 2.1) so the next read/write is not refused.
+static void fdClearStaleLock(int dir, NSString *name, NSMutableString *log) {
+    int fd = openat(dir, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat st;
+    if (!fstat(fd, &st) && (st.st_flags & UF_IMMUTABLE)) {
+        int result = fchflags(fd, st.st_flags & ~UF_IMMUTABLE);
+        [log appendFormat:@"Cleared a stale immutable flag on the store (result %d).\n", result ? errno : 0];
+    }
+    close(fd);
+}
+
 - (NSArray<FDAppRecord *> *)loadApps:(NSError **)error {
     [_lock lock];
     @try {
@@ -658,6 +948,7 @@ static int64_t FDHotd0gTokenForDirectory(NSString *directory, NSDictionary **out
         [_log appendFormat:@"iOS %@, %@\n", NSProcessInfo.processInfo.operatingSystemVersionString, FDEngine.deviceModel];
         FDAccess *access = [self openStoreAccess:error];
         if (!access) return nil;
+        fdClearStaleLock(access.dir, access.storeName, _log);
         struct stat st = {0};
         NSData *store = [self readStore:access stat:&st error:error];
         BOOL valid = store && fdStoreOpens(access.storePath, NULL);
@@ -852,10 +1143,11 @@ static BOOL validTriple(NSArray *v) {
     }
 }
 
-/// Runs the hotd0g sandbox-escape probe and returns a human-readable report.
-/// Read-only: it asks siriactionsd to resolve forged bookmarks and reports what
-/// each route reached; it never writes files. Extensions it consumes are released
-/// before returning so repeated runs do not accumulate handles.
+/// Runs the sandbox-escape probe and returns a human-readable report. It uses the
+/// same verified grant path as Scan (hotd0g first, local carrier retry, then
+/// worse_query) and reports, for each important directory, the route and the
+/// number of entries it could list. Grants lookups keep their extension alive for
+/// the rest of the app's run, like a normal scan.
 - (NSString *)runHotd0gProbe {
     [_lock lock];
     NSMutableString *out = [NSMutableString string];
@@ -870,32 +1162,24 @@ static BOOL validTriple(NSArray *v) {
             return [out copy];
         }
 
-        struct Entry { NSString *label; NSString *path; BOOL photos; };
+        [_log appendString:@"Probe uses the same grant path as Scan (hotd0g first, local carrier retry, worse_query fallback).\n"];
+        struct Entry { NSString *label; NSString *path; };
         struct Entry targets[] = {
-            { @"Containers (PhotosFileProvider traversal)", @"/private/var/mobile/Containers", YES },
-            { @"Containers/Data/Application (other apps)",  @"/private/var/mobile/Containers/Data/Application", YES },
-            { @"Media (PhotosFileProvider traversal)",      @"/private/var/mobile/Media", YES },
-            { @"Library (LocalStorage fid= inode)",         @"/private/var/mobile/Library", NO },
+            { @"InternalDaemon (LaunchServices cache parent)", @"/private/var/mobile/Containers/Data/InternalDaemon" },
+            { @"Containers/Data/Application (other apps)",      @"/private/var/mobile/Containers/Data/Application" },
+            { @"Media (PhotosFileProvider traversal)",          @"/private/var/mobile/Media" },
+            { @"Library (LocalStorage fid= inode)",             @"/private/var/mobile/Library" },
         };
         for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); i++) {
-            NSDictionary *result = targets[i].photos
-                ? hd_photos_grant(targets[i].path)
-                : hd_fid_grant(targets[i].path);
-            BOOL ok = [result[@"ok"] boolValue];
-            NSNumber *handle = result[@"handle"];
-            NSString *resolved = result[@"url"] ?: result[@"resolved"] ?: @"";
-            NSString *tokenClass = result[@"tokenClass"] ?: @"none";
-            [_log appendFormat:@"%@\n  %@ → %@ (token %@%@)\n",
-                targets[i].label, targets[i].path, ok ? @"reached" : @"not reached",
-                tokenClass, resolved.length ? [@", " stringByAppendingString:resolved] : @""];
-            if (!ok) [_log appendFormat:@"  error: %@\n", result[@"error"] ?: result[@"detail"] ?: @"?"];
-            if ([handle isKindOfClass:NSNumber.class] && handle.longLongValue >= 0) {
-                NSDictionary *listing = hd_list(resolved.length ? resolved : targets[i].path);
-                NSArray *entries = listing[@"entries"];
-                [_log appendFormat:@"  listed %lu entries\n", (unsigned long)entries.count];
-                sandbox_extension_release(handle.longLongValue);
-            }
+            NSString *detail = nil;
+            int64_t token = FDGrantAccess(targets[i].path, &detail);
+            BOOL ok = token >= 0;
+            NSArray *entries = ok ? (hd_list(targets[i].path)[@"entries"]) : @[];
+            [_log appendFormat:@"%@\n  %@ → %@\n    %@%@\n",
+                targets[i].label, targets[i].path, ok ? @"reached" : @"not reached", detail ?: @"-",
+                ok ? [NSString stringWithFormat:@", %lu entries", (unsigned long)entries.count] : @""];
         }
+        [_log appendFormat:@"Carrier in use: %@\n", hd_carrier_source];
         [out appendString:_log];
         return [out copy];
     } @finally {
