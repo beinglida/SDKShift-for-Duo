@@ -6,6 +6,12 @@
 
 SDKShift 会修改 iOS 为每个应用记录的 SDK 版本（LaunchServices 中）。默认目标跟随设备当前的 iOS 版本（27.1 → 27.1.0，27.2.1 → 27.2.1），也可以给每个应用自定义任意版本。它不会重新编译应用，也不会升级 iOS，亦不保证出现原生 Duo 布局。
 
+## 1.0.6 更新内容
+
+- **写入后注销生效按钮。** 写入成功后当前页直接出现「注销 SpringBoard（无需重启）生效」按钮，不必切 tab 找。
+- **待应用逐条删除。** 批量写入前每条待应用更改可单独移除，计数同步更新。
+- **简体中文补齐。** 补上缺失的四十条 zh-Hans 文案。
+
 ## 1.0.5 更新内容
 
 - **修复 iOS 27.3.1 上真正导致失败的路径规范化问题。** iOS 的 `stringByStandardizingPath` 会去掉 `/private` 前缀，1.0.4 的路由判断因此把 Containers/Media 路径当成不可达，直接报 `hotd0g cannot reach this path` 并跳过 hotd0g。现在先标准化、再补回 `/private`（与 ForceDuo 2.1 的 `canonical()` 相同顺序）。

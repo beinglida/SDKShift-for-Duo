@@ -6,6 +6,12 @@ Change an app's SDK version tag on iPhone Duo to explore display compatibility �
 
 SDKShift edits the SDK version iOS stores for each app (in LaunchServices). The default target follows your device's iOS version (27.1 → 27.1.0, 27.2.1 → 27.2.1); you can also set any custom version per app. It does not recompile apps or upgrade iOS, and it does not guarantee native Duo layouts.
 
+## What's new in 1.0.6
+
+- **Respring-to-apply button after writing.** After a successful write, a "Respring SpringBoard (no restart) to apply" button appears right on the current page, no need to switch tabs to find it.
+- **Remove pending changes one by one.** Each queued change can be removed individually before applying; counts update in sync.
+- **Simplified Chinese completed.** Forty missing zh-Hans strings filled in.
+
 ## What's new in 1.0.5
 
 - **Fixed the iOS 27.3.1 "hotd0g cannot reach this path" bug.** Foundation's `stringByStandardizingPath` removes the `/private` prefix on iOS, so 1.0.4's route check never saw `Containers/Media` paths as reachable and skipped hotd0g. Paths are now standardized first and the `/private` spelling restored afterwards (the same order ForceDuo 2.1 uses).
